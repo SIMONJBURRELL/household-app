@@ -1,0 +1,5681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+
+<meta charset="UTF-8" />
+<title>Household Stocktake</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<!-- =====================
+     STYLES
+     ===================== -->
+<style>
+:root{
+  --bg: #000;
+  --fg: #fff;
+  --muted: #aaa;
+  --panel: #111;
+  --border: #333;
+  --red: #c9413a;
+  --tabs-height: 56px;
+}
+
+
+/* =========================================================
+   Top Tabs (Primary Navigation)
+   ========================================================= */
+
+.top-tabs{
+  position: sticky;
+  top: 0;
+  z-index: 1200;
+
+  background: var(--bg);
+  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-bottom: 10px;
+
+  display: flex;
+  gap: 8px;
+}
+
+.top-tabs .tab{
+  flex: 1 1 0;
+  padding: 10px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.top-tabs .tab.active{
+  outline: 2px solid var(--red);
+  border-color: var(--red);
+  color: var(--fg);
+}
+
+
+
+
+body{
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 10px 16px 40px;
+
+  background: var(--bg);
+  color: var(--fg);
+}
+
+
+header{text-align:center;margin-bottom:24px;}
+.navRow{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px;}
+.navArrow{cursor:pointer;font-size:1.4rem;user-select:none;}
+
+#location{letter-spacing:.12em;color:var(--muted);font-size:1rem;}
+#section{font-weight:800;font-size:1.05rem;}
+#location,
+#itemNote,
+.toast,
+.inv-note {
+  color: var(--muted);
+}
+
+
+#item{text-align:center;margin:34px 0 28px;}
+#itemName{font-size:2.3rem;font-weight:900;}
+#itemNote{
+  min-height:2.2em;
+  font-size:.95rem;
+  color:var(--muted);
+  margin-top:6px;
+}
+
+#itemName {
+  font-size: 2.3rem;
+  font-weight: 900;
+
+  /* NEW */
+  line-height: 1.15;
+  min-height: 3.45em;   /* ≈ 3 lines */
+  max-height: 3.45em;
+  overflow: hidden;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+
+.controls{display:flex;justify-content:center;gap:16px;margin-bottom:22px;}
+.controls .navArrow{font-size:1.6rem;padding:10px;color:var(--muted);}
+
+button{
+  border:none;border-radius:12px;padding:14px 18px;
+  font-size:1rem;font-weight:750;cursor:pointer;
+
+}
+
+button {
+  background: #222;
+  color: var(--fg);
+}
+
+
+button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#btnAdd{background:var(--red);color:#fff;min-width:160px;}
+
+pre{background:#f4f4f4;border-radius:10px;padding:12px;min-height:90px;max-height:260px;overflow-y:auto;}
+.copyRow{text-align:center;margin-top:10px;}
+#btnSelectAll{background:var(--grey);font-weight:700;}
+.toast{text-align:center;font-size:.85rem;color:var(--muted);margin-top:8px;}
+
+
+.editorRow{margin-bottom:4px;}
+.editorRow label{display:block;font-size:.80rem;color:#666;margin-bottom:4px;}
+.editorRow select,
+.editorRow input{
+  width:100%;
+  padding:1px;
+  font-size:0.8rem;
+}
+
+.editor-btn {
+  font-size: 0.6rem;        /* Match select text */
+  padding: 2px 4px;         /* Reduce bulk */
+  margin: 2px 0;            /* Tight vertical rhythm */
+  line-height: 1.2;
+}
+
+/* =========================================================
+   Stocktake: full-height layout + no scrolling / no pull-to-refresh
+   ========================================================= */
+#stocktakeScreen {
+  height: calc(100vh - var(--tabs-height) - env(safe-area-inset-top));
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+
+  /* Prevent browser gesture handling (scroll/back/refresh) */
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.stocktakeMain{
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  /* Space so content isn't hidden behind the fixed bottom buttons */
+  padding-bottom: 190px;
+}
+
+.stocktake-bottom {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, 100%);
+
+  /* Lift above Safari URL bar / bottom UI chrome */
+  bottom: calc(56px + env(safe-area-inset-bottom));
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  padding: 0 16px;
+  z-index: 950;
+}
+
+
+.shoppingPreviewHeader{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0 6px;
+}
+
+.shoppingTitle{
+  margin: 0;
+  font-size: 1rem;
+}
+
+#btnViewList{
+  /* Match Add-to-list button sizing */
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 750;
+  min-width: 160px;
+}
+
+.stocktakeListButtonRow{
+  display: none;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.stocktakeAbortRow{
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+#btnAbortStocktake{
+  min-width: 220px;
+}
+
+#btnDoneStocktake{
+  min-width: 220px;
+  background: var(--red);
+  color: #fff;
+}
+
+
+.shopping-modal-content{
+  max-height: 80vh;
+  overflow: auto;
+}
+
+#listFull{
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+/* =========================================================
+   Shopping List Modal: light background + black text
+   ========================================================= */
+#shoppingListModal .modal-content{
+  background: #fff;
+  color: #000;
+}
+
+#shoppingListModal pre{
+  color: #000;
+}
+
+#shoppingListModal .toast{
+  color: #000;
+}
+/* =========================================================
+   Floating Action Button
+   ========================================================= */
+
+.fab {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  padding: 14px 18px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  z-index: 800;
+}
+
+/* =========================================================
+   Floating Action Button hygiene
+   ========================================================= */
+
+.fab {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+
+.fab.hidden {
+  display: none;
+}
+
+
+/* =========================================================
+   Inventory Overview List
+   ========================================================= */
+
+#inventoryOverview {
+  padding: 12px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+
+.inv-location {
+  font-weight: bold;
+  margin-top: 16px;
+}
+
+.inv-section {
+  margin-left: 12px;
+  margin-top: 6px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.inv-location {
+  margin-top: 18px;
+  font-weight: 700;
+  user-select: none;
+}
+
+.inv-item {
+  margin-left: 36px;   /* one level deeper than sections */
+  margin-top: 4px;
+}
+
+.inv-item {
+  user-select: none;
+}
+
+
+.inv-note {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+.inv-section {
+  user-select: none;
+}
+
+.inventory-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.inventory-controls button {
+  font-size: 0.8rem;
+  padding: 4px 8px;
+}
+.inventory-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#btnReorder.active {
+  background: #444;
+  color: white;
+}
+
+#btnReorder {
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* =========================================================
+   Reorder Mode – Grab Handles (visual only)
+   ========================================================= */
+
+.grab-handle {
+  opacity: 0;
+  cursor: grab;
+  padding-left: 12px;
+  user-select: none;
+  font-size: 1.2em;
+}
+
+.reorder-mode .grab-handle {
+  opacity: 0.6;
+}
+
+.reorder-mode .grab-handle:active {
+  cursor: grabbing;
+}
+
+.inv-location,
+.inv-section,
+.inv-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.inv-item.dragging {
+  opacity: 0.5;
+}
+
+.inv-section.dragging {
+  opacity: 0.6;
+}
+
+
+.inv-sectionBlock.dragging {
+  opacity: 0.6;
+}
+
+.inv-locationBlock.dragging {
+  opacity: 0.6;
+}
+
+/* A location "block" wraps its sections so location reordering moves everything */
+.inv-locationBlock {
+  width: 100%;
+}
+/* Items wrapper inside a section block */
+.inv-items {
+  width: 100%;
+}
+
+
+.grab-handle {
+  touch-action: none;
+}
+
+.grab-handle {
+  touch-action: none;     /* 🔑 THIS IS CRITICAL */
+  user-select: none;
+  cursor: grab;
+}
+
+.dragging .grab-handle {
+  cursor: grabbing;
+}
+
+
+/* =========================================================
+   Inventory list interaction hygiene
+   ========================================================= */
+
+#inventoryOverview {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.inv-location,
+.inv-section,
+.inv-item {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+
+
+/* =========================================================
+   Inventory Editor Modal
+   ========================================================= */
+
+#inventoryScreen {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  z-index: 900;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+
+/* =========================================================
+   Modal Base Styles
+   ========================================================= */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-content {
+  background: var(--panel);
+  color: var(--fg);
+  padding: 16px;
+  max-width: 400px;
+  width: 90%;
+  border-radius: 6px;
+}
+
+
+.modal-content label {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.modal-content {
+  background: #fff;
+  color: #000;
+}
+
+.modal-content * {
+  color: #000;
+}
+
+
+
+
+/* Make modal buttons readable (white text on dark buttons) */
+.modal-content button{
+  background: #333 !important;
+  color: #fff !important;
+}
+
+.modal-content input,
+.modal-content select {
+  width: 100%;
+  font-size: 1rem;
+}
+
+/* =========================================================
+   Modal text selection hygiene (iOS/Safari friendly)
+   ========================================================= */
+
+/* Default: nothing in the modal (labels/headings/buttons) should be selectable */
+#itemModal,
+#itemModal * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none; /* disables iOS text callout menu */
+}
+
+/* But inputs/selects obviously MUST remain selectable/editable */
+#itemModal input,
+#itemModal select,
+#itemModal textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.optional {
+  opacity: 0.5;
+  font-size: 0.85em;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+/* =========================================================
+   Modal text selection hygiene
+   ========================================================= */
+
+.modal {
+  user-select: none;
+}
+
+.modal input,
+.modal textarea,
+.modal select {
+  user-select: text;
+}
+
+.modal button {
+  user-select: none;
+}
+
+
+
+
+
+/* =========================================================
+   Shopping List Screen
+   ========================================================= */
+#shoppingListContainer{
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.sl-row{
+  display:flex;
+  align-items:center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sl-row:last-child{ border-bottom:none; }
+
+.sl-left{
+  display:flex;
+  align-items:center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sl-text{
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sl-checked .sl-text{
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.sl-handle{
+  opacity: 0;
+  padding-left: 10px;
+  user-select:none;
+  touch-action:none;
+  cursor: grab;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+
+.sl-reorder-mode .sl-handle{ opacity: 0.8; }
+.sl-reorder-mode .sl-handle:active{ cursor: grabbing; }
+
+.shopping-actions button{
+  margin: 4px 6px;
+}
+
+
+/* =========================================================
+   Stocktake Setup (Priority-based entry)
+   ========================================================= */
+#stocktakeSetup{
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 16px 210px; /* keep clear of bottom dock */
+  text-align: center;
+}
+
+.stocktake-choice{
+  width: min(520px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.stocktake-choice.active{
+  outline: 2px solid var(--red);
+  border-color: var(--red);
+}
+
+.stocktake-choice .title{
+  font-weight: 900;
+  font-size: 1.05rem;
+  margin-bottom: 4px;
+}
+
+.stocktake-choice .desc{
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+#btnBeginStocktake{
+  background: var(--red);
+  color: #fff;
+  min-width: 220px;
+}
+
+
+/* =========================================================
+   Priority radios (Edit Item modal)
+   ========================================================= */
+.priority-radios{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin: 6px 0 12px;
+}
+.priority-pill{
+  flex: 1 1 0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 10px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#f4f4f4;
+  cursor:pointer;
+}
+.priority-pill input{
+  width:auto !important;
+}
+.priority-pill span{
+  font-weight: 700;
+  font-size: .95rem;
+}
+.priority-pill:has(input:checked){
+  border-color: var(--red);
+  outline: 2px solid var(--red);
+  background:#fff;
+}
+
+/* Prevent modal inputs hanging off edge */
+.modal-content input,
+.modal-content select,
+.modal-content textarea{
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+
+
+/* =========================================================
+   Prevent double-tap zoom on interactive controls (iOS)
+   ========================================================= */
+button, .priority-pill {
+  touch-action: manipulation;
+}
+
+
+/* =========================================================
+   Add From Inventory Modal
+   ========================================================= */
+
+#addFromInventoryModal .afi-modal-content{
+  max-width: 620px;
+  width: 94%;
+  max-height: 85vh;
+  overflow: auto;
+}
+
+/* ---------------------------------------------------------
+   Priority filter
+   --------------------------------------------------------- */
+
+.afi-filter{
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.afi-filter-pill{
+  flex: 1 1 0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:10px 10px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#f4f4f4;
+  cursor:pointer;
+}
+
+.afi-filter-pill input{
+  width:auto !important;
+}
+
+.afi-filter-pill span{
+  font-weight: 800;
+}
+
+.afi-filter-pill:has(input:checked){
+  border-color: var(--red);
+  outline: 2px solid var(--red);
+  background:#fff;
+}
+
+/* ---------------------------------------------------------
+   Inventory list (LIGHT surface inside light modal)
+   --------------------------------------------------------- */
+
+.afi-list{
+  background: #f4f4f4;     /* ← key change */
+  border-radius: 10px;
+  padding: 10px;
+  color: #000;             /* inherit modal defaults */
+}
+
+/* ---------------------------------------------------------
+   Inventory hierarchy layout
+   --------------------------------------------------------- */
+
+.afi-location,
+.afi-section{
+  display:flex;
+  justify-content: space-between;
+  align-items:center;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  cursor:pointer;
+}
+
+.afi-location{
+  font-weight: 800;
+  margin-top: 10px;
+  padding: 8px 6px;
+}
+
+.afi-section{
+  margin-left: 12px;
+  font-weight: 700;
+  padding: 7px 6px;
+}
+
+.afi-caret{
+  color: var(--muted);
+  padding-left: 10px;
+}
+
+.afi-item{
+  margin-left: 30px;
+  padding: 6px 6px;
+  display:flex;
+  align-items:center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.afi-item:last-child{
+  border-bottom: none;
+}
+
+.afi-item label{
+  margin: 0;
+  display:flex;
+  align-items:center;
+  gap: 10px;
+  width: 100%;
+}
+
+.afi-item input[type="checkbox"]{
+  width: auto !important;
+}
+
+.afi-itemText{
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.afi-muted{
+  color: var(--muted);
+  opacity: 0.9;
+}
+
+/* Prevent double-tap zoom on interactive controls (iOS) */
+.afi-filter-pill,
+.afi-location,
+.afi-section,
+.afi-item label,
+.afi-item input{
+  touch-action: manipulation;
+}
+
+
+
+
+/* =========================================================
+   Shopping List — disable text selection/callout everywhere on this screen
+   (We keep selection enabled only inside explicit editing/copying fields.)
+   ========================================================= */
+#shoppingListScreen,
+#shoppingListScreen *{
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none; /* iOS copy/paste bubble */
+}
+
+/* Keep form controls usable if any are ever added inside the screen */
+#shoppingListScreen input,
+#shoppingListScreen textarea,
+#shoppingListScreen select{
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Copy-list modal: allow selecting/copying the rendered list text */
+#shoppingListModal pre,
+#shoppingListModal pre *{
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+</style>
+</head>
+
+<body>
+
+
+<!-- =====================
+     TOP TABS
+     ===================== -->
+<div id="topTabs" class="top-tabs">
+  <button class="tab" id="tabShopping" type="button">Shopping List</button>
+  <button class="tab" id="tabStocktake" type="button">Stocktake</button>
+  <button class="tab" id="tabInventory" type="button">Inventory</button>
+</div>
+
+<!-- =====================
+     SHOPPING LIST SCREEN
+     ===================== -->
+<div id="shoppingListScreen" class="hidden" style="text-align:center;">
+  <div id="shoppingListContainer" style="text-align:left; margin: 12px auto; max-width: 520px;"></div>
+
+  <div class="shopping-actions" style="max-width:520px;margin: 12px auto; text-align:center;">
+    <button id="btnSLAdd">Add item</button>
+    <button id="btnSLAddFromInv">Add from inventory</button>
+    <button id="btnSLReorder">Reorder</button>
+    <button id="btnSLCopy">Copy list</button>
+
+  </div>
+
+  <div class="shopping-actions" style="max-width:520px;margin: 10px auto; text-align:center;">
+    <button id="btnSLClearChecked">Clear checked</button>
+    <button id="btnSLClearAll">Clear all</button>
+</div>
+
+  <div class="toast" id="toastShopping"></div>
+</div>
+
+<!-- =====================
+     SHOPPING LIST ADD MODAL
+     ===================== -->
+<div id="shoppingAddModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Add to shopping list</h2>
+    <label>
+      Item
+      <input id="modalSLItemName" type="text" placeholder="e.g. Milk" />
+    </label>
+    <div class="modal-actions">
+      <button id="btnSLAddCancel">Cancel</button>
+      <button id="btnSLAddSave">Add</button>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- =====================
+     SHOPPING LIST EDIT MODAL
+     ===================== -->
+<div id="shoppingEditModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Edit shopping item</h2>
+    <label>
+      Item
+      <input id="modalSLEditName" type="text" />
+    </label>
+    <div class="modal-actions">
+      <button id="btnSLEditCancel">Cancel</button>
+      <button id="btnSLEditSave">Save</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- =========================================================
+     Add From Inventory Modal
+     ========================================================= -->
+<div id="addFromInventoryModal" class="modal hidden">
+  <div class="modal-content afi-modal-content">
+    <h2>Add from inventory</h2>
+
+    <div class="afi-filter" role="radiogroup" aria-label="Priority filter">
+      <label class="afi-filter-pill">
+        <input type="radio" name="afiPriority" value="1">
+        <span>P1</span>
+      </label>
+      <label class="afi-filter-pill">
+        <input type="radio" name="afiPriority" value="2">
+        <span>P1–2</span>
+      </label>
+      <label class="afi-filter-pill">
+        <input type="radio" name="afiPriority" value="3" checked>
+        <span>P1–3</span>
+      </label>
+    </div>
+
+    <div id="afiList" class="afi-list"></div>
+
+    <div class="modal-actions">
+      <button id="btnAfiCancel">Cancel</button>
+      <button id="btnAfiAdd" disabled>Add 0 items</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     Add From Inventory — Close Confirmation
+     ========================================================= -->
+<div id="afiCloseConfirmModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Selected items</h2>
+    <div id="afiCloseConfirmText" style="margin-top:8px; margin-bottom:14px;">
+      You have selected items.
+    </div>
+
+    <div class="modal-actions" style="gap:10px; justify-content:space-between;">
+      <button id="btnAfiCloseDiscard">Discard and close</button>
+      <button id="btnAfiCloseAdd">Add to shopping list</button>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- =========================================================
+     Inventory Overview (Read-Only)
+     ========================================================= -->
+
+<div id="inventoryOverview" class="screen hidden">
+
+  <div class="inventory-controls">
+    <button id="btnExpand">Expand</button>
+    <button id="btnCollapse">Collapse</button>
+    <button id="btnReorder">Reorder</button>
+
+      <button id="btnInvNew">Add new</button>
+      <button id="btnInvImportExport">Import / Export</button>
+</div>
+
+  <div id="inventoryList"></div>
+</div>
+
+
+<!-- =====================
+     INVENTORY EDITOR
+     ===================== -->
+<div id="inventoryScreen" class="hidden">
+  <h2>Inventory Editor</h2>
+  <button id="btnCloseInventoryEditor" class="editor-btn">
+    Close editor
+  </button>
+
+  <div class="editorRow">
+    <label>Location</label>
+    <select id="invLocation"></select>
+    <button id="btnAddLocation" class="editor-btn">Add Location</button>
+    <button id="btnDeleteLocation" class="editor-btn">Delete Location</button>
+    <button id="btnRenameLocation" class="editor-btn">Rename Location</button>
+    <button id="btnMoveLocationUp" class="editor-btn">Move Location Up</button>
+    <button id="btnMoveLocationDown" class="editor-btn">Move Location Down</button>
+
+  </div>
+
+  <div class="editorRow">
+    <label>Section</label>
+    <select id="invSection"></select>
+    <button id="btnAddSection" class="editor-btn">Add Section</button>
+    <button id="btnDeleteSection" class="editor-btn">Delete Section</button>
+    <button id="btnRenameSection" class="editor-btn">Rename Section</button>
+    <button id="btnMoveSectionUp" class="editor-btn">Move Section Up</button>
+    <button id="btnMoveSectionDown" class="editor-btn">Move Section Down</button>
+    <button id="btnRelocateSection" class="editor-btn">Relocate Section</button>
+
+  </div>
+
+  <div class="editorRow">
+    <label>Item</label>
+    <select id="invItem"></select>
+  </div>
+
+
+  <div class="editorRow">
+    <label>Note</label>
+    <input id="editNote">
+  </div>
+
+  <div class="editorRow">
+    <label>Priority</label>
+    <input id="editPriority" type="number" min="1" max="3">
+  </div>
+
+
+  <button id="btnAddItem" class="editor-btn">Add New Item</button>
+  <button id="btnDeleteItem" class="editor-btn">Delete Item</button>
+  <button id="btnEditItem" class="editor-btn">Edit Item</button>
+  <!-- <button id="btnSaveItem" class="editor-btn">Save Item</button> -->
+  <button id="btnMoveItemUp" class="editor-btn">Move Item Up</button>
+  <button id="btnMoveItemDown" class="editor-btn">Move Item Down</button>
+  <button id="btnRelocateItem" class="editor-btn">Relocate Item</button>
+
+</div>
+
+<!-- =====================
+     STOCKTAKE SCREEN
+     ===================== -->
+<div id="stocktakeScreen" class="hidden">
+
+  <div class="stocktakeMain">
+
+    <!-- Stocktake Setup (choose priority) -->
+    <div id="stocktakeSetup">
+      <h2 style="margin:0;">Choose stocktake type</h2>
+
+      <div class="stocktake-choice" data-maxp="1" id="choiceP1">
+        <div class="title">⚡ Fast stocktake</div>
+        <div class="desc">Essentials only (Priority 1)</div>
+      </div>
+
+      <div class="stocktake-choice" data-maxp="2" id="choiceP2">
+        <div class="title">🧺 Regular stocktake</div>
+        <div class="desc">Common items (Priorities 1–2)</div>
+      </div>
+
+      <div class="stocktake-choice" data-maxp="3" id="choiceP3">
+        <div class="title">🏠 Full stocktake</div>
+        <div class="desc">Everything (Priorities 1–3)</div>
+      </div>
+
+      <button id="btnBeginStocktake">Begin stocktake</button>
+      <button id="btnListModeStocktake" style="margin-top:12px;">
+  List mode </button>
+      <div class="toast" id="toastSetup"></div>
+    </div>
+
+    <!-- Stocktake Run (header + item) -->
+    <div id="stocktakeRun" class="hidden">
+
+    <header>
+      <div class="navRow">
+        <span class="navArrow" id="locPrev">◀</span>
+        <div id="location"></div>
+        <span class="navArrow" id="locNext">▶</span>
+      </div>
+      <div class="navRow">
+        <span class="navArrow" id="secPrev">◀</span>
+        <div id="section"></div>
+        <span class="navArrow" id="secNext">▶</span>
+      </div>
+    </header>
+
+    <div id="item">
+      <div id="itemName"></div>
+      <div id="itemNote"></div>
+    </div>
+    </div>
+  </div>
+
+  <div class="stocktake-bottom">
+    <div class="controls">
+      <span class="navArrow" id="itemPrev">◀</span>
+      <button id="btnAdd">Add to list</button>
+      <span class="navArrow" id="itemNext">▶</span>
+    </div>
+
+    <div class="stocktakeListButtonRow">
+      <button id="btnViewList">See shopping list</button>
+    </div>
+
+    <div class="stocktakeAbortRow">
+      <button id="btnAbortStocktake" type="button">Abort stocktake</button>
+      <button id="btnDoneStocktake" type="button" class="hidden">Done</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+</div>
+
+<!-- =========================================================
+     Shopping List Modal (Full list + Copy)
+     ========================================================= -->
+
+<div id="shoppingListModal" class="modal hidden">
+  <div class="modal-content shopping-modal-content">
+    <h2>Copy shopping list</h2>
+
+    <pre id="listFull"></pre>
+
+    <div class="modal-actions">
+      <button id="btnListClose">Close</button>
+      <button id="btnSelectAll">Select all</button>
+
+    </div>
+
+    <div class="toast" id="toastModal"></div>
+  </div>
+</div>
+
+
+<!-- =========================================================
+     New Inventory Modal (Create Location / Section / Item)
+     ========================================================= -->
+<div id="newInventoryModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Add new</h2>
+
+    <label>
+      Create
+      <select id="newInvType">
+        <option value="location">Location</option>
+        <option value="section">Section</option>
+        <option value="item">Item</option>
+      </select>
+    </label>
+
+    <div id="newInvFieldsLocation">
+      <label>
+        Location name
+        <input id="newLocName" type="text" placeholder="e.g. GARAGE" />
+      </label>
+    </div>
+
+    <div id="newInvFieldsSection" class="hidden">
+      <label>
+        Section name
+        <input id="newSecName" type="text" placeholder="e.g. Dry Goods" />
+      </label>
+      <label>
+        Location
+        <select id="newSecLocation"></select>
+      </label>
+    </div>
+
+    <div id="newInvFieldsItem" class="hidden">
+      <label>
+        Item name
+        <input id="newItemName" type="text" placeholder="e.g. Rice" />
+      </label>
+      <label>
+        Note <span class="optional">(optional)</span>
+        <input id="newItemNote" type="text" />
+      </label>
+      <label>
+        Priority
+        <input id="newItemPriority" type="number" min="1" max="3" value="1" />
+      </label>
+      <label>
+        Location
+        <select id="newItemLocation"></select>
+      </label>
+      <label>
+        Section
+        <select id="newItemSection"></select>
+      </label>
+    </div>
+
+    <div class="modal-actions">
+      <button id="btnNewInvCancel">Cancel</button>
+      <button id="btnNewInvCreate">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     Location Editor Modal
+     ========================================================= -->
+
+<div id="locationModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Edit Location</h2>
+
+    <label>
+      Location name
+      <input id="modalLocationName" type="text" />
+    </label>
+
+    <div class="modal-actions">
+      <button id="btnLocationDelete">Delete</button>
+      <button id="btnLocationCancel">Cancel</button>
+      <button id="btnLocationSave">Save</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- =========================================================
+     Section Editor Modal
+     ========================================================= -->
+
+<div id="sectionModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Edit Section</h2>
+
+    <label>
+      Section name
+      <input id="modalSectionName" type="text" />
+    </label>
+
+    <label>
+      Location
+      <select id="modalSectionLocation"></select>
+    </label>
+
+    <div class="modal-actions">
+      <button id="btnSectionDelete">Delete</button>
+      <button id="btnSectionCancel">Cancel</button>
+      <button id="btnSectionSave">Save</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- =========================================================
+     Item Editor Modal
+     ---------------------------------------------------------
+     Used for:
+     - Add Item
+     - Edit Item
+     ========================================================= -->
+
+<div id="itemModal" class="modal hidden">
+  <div class="modal-content">
+    <h2 id="itemModalTitle">Item</h2>
+
+    <label>
+      Item name
+      <input id="modalItemName" type="text" />
+    </label>
+
+    <label>
+      Note <span class="optional">(optional)</span>
+      <input id="modalItemNote" type="text" />
+    </label>
+
+    <label>Priority</label>
+<div class="priority-radios" role="radiogroup" aria-label="Priority">
+  <label class="priority-pill">
+    <input type="radio" name="modalItemPriorityRadio" value="1">
+    <span>1</span>
+  </label>
+  <label class="priority-pill">
+    <input type="radio" name="modalItemPriorityRadio" value="2">
+    <span>2</span>
+  </label>
+  <label class="priority-pill">
+    <input type="radio" name="modalItemPriorityRadio" value="3">
+    <span>3</span>
+  </label>
+</div>
+<!-- Hidden value used by JS (no keyboard pop-up) -->
+<input id="modalItemPriority" type="hidden" value="1" />
+
+
+    <label>
+      Location
+      <select id="modalItemLocation"></select>
+    </label>
+
+    <label>
+      Section
+      <select id="modalItemSection"></select>
+    </label>
+
+    <div class="modal-actions" style="gap:10px; justify-content:space-between;">
+      <button id="btnPrevItem">◀ Previous</button>
+      <button id="btnNextItem">Next ▶</button>
+    </div>
+
+    <div class="modal-actions">
+      <button id="btnModalDelete" class="optional">Delete</button>
+      <button id="btnModalCancel">Cancel</button>
+      <button id="btnModalSave">Save Item</button>
+    </div>
+  </div>
+</div>
+<!-- =====================
+     INVENTORY FAB
+     ===================== -->
+<button id="btnOpenInventoryEditor" class="fab hidden">
+  ✎ Edit inventory
+</button>
+<!-- =========================================================
+     Inventory Import / Export Modal
+     ========================================================= -->
+<div id="inventoryImportExportModal" class="modal hidden">
+  <div class="modal-content">
+    <h2>Import / Export Inventory</h2>
+
+    <p>This is a safety feature. Export by copying the text below. Import by replacing it and saving.</p>
+
+    <textarea id="invIETextarea" rows="16" style="width:100%;"></textarea>
+
+    <div class="modal-actions">
+      <button id="btnInvIESelectAll">Select all</button>
+      <button id="btnInvIESave">Save</button>
+      <button id="btnInvIECancel">Cancel</button>
+    </div>
+  </div>
+</div>
+<!-- =====================
+     JAVASCRIPT (ALL LOGIC)
+     ===================== -->
+<script>
+console.log("JS booted");
+/* ============================================================
+   BOOT & UTILITIES
+   ------------------------------------------------------------
+   - App-wide constants
+   - Helper functions
+   - UI utilities (toast, clamps, escape helpers)
+   - No app logic, no event wiring
+   ============================================================ */
+
+/* ============================================================
+   Shopping List — Selection / Callout Suppression
+   ------------------------------------------------------------
+   We deliberately disable OS text-selection UI on the Shopping List screen.
+   Editing happens in modals; copying happens in the Copy List modal.
+   ============================================================ */
+(function(){
+  const slScreen = document.getElementById('shoppingListScreen');
+  if(!slScreen) return;
+
+  // Prevent long-press context menus (iOS/Android) and right-click menus (desktop)
+  slScreen.addEventListener('contextmenu', (e) => {
+    // Allow context menu inside real form fields only
+    const t = e.target;
+    if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    e.preventDefault();
+  }, { capture: true });
+
+  // Prevent selection starting on non-input targets
+  slScreen.addEventListener('selectstart', (e) => {
+    const t = e.target;
+    if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    e.preventDefault();
+  }, { capture: true });
+})();
+
+
+/* ============================================================
+   LANDMARK 1 — DATA & PERSISTENCE
+   ------------------------------------------------------------
+   - DEFAULT_DATA: fallback inventory on first run
+   - DATA: live, mutable inventory used by stocktake + editor
+   - localStorage key: "inventoryData"
+   ============================================================ */
+const DEFAULT_DATA = {
+  locations: [
+
+    /* =====================
+       UTILITY ROOM
+       ===================== */
+    {
+      name: "UTILITY ROOM",
+      sections: [
+        {
+          name: "Dishwasher",
+          items: [
+            { id:"ur-dishwasher-tablets", name:"Dishwasher tablets", note:"", priority:1 },
+            { id:"ur-dishwasher-salt", name:"Dishwasher salt", note:"", priority:1 },
+            { id:"ur-dishwasher-rinse", name:"Dishwasher rinse aid", note:"", priority:1 },
+            { id:"ur-washing-up-liquid", name:"Washing up liquid", note:"", priority:1 },
+            { id:"ur-dishwasher-cleaner", name:"Dishwasher cleaning cartridge", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Laundry",
+          items: [
+            { id:"ur-laundry-detergent", name:"Laundry detergent", note:"Fairy powder / gel / liquid", priority:1 },
+            { id:"ur-washing-machine-cleaner", name:"Washing machine cleaner", note:"", priority:1 },
+            { id:"ur-vanish", name:"Vanish powder", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Refuse & Waste",
+          items: [
+            { id:"ur-bin-bags", name:"Bin bags", note:"", priority:1 },
+            { id:"ur-recycling-bags", name:"Recycling bags", note:"", priority:1 },
+            { id:"ur-toilet-bin-bags", name:"Toilet pedal bin bags", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Kitchen Cleaning",
+          items: [
+            { id:"ur-floor-cleaner", name:"Floor cleaner refill", note:"Neat", priority:1 },
+            { id:"ur-surface-cleaner", name:"Surface cleaner refill", note:"Neat", priority:1 },
+            { id:"ur-descaler", name:"Descaler powder", note:"", priority:1 },
+            { id:"ur-kitchen-cleaner", name:"Kitchen cleaner", note:"Mr Muscle", priority:1 }
+          ]
+        },
+        {
+          name: "Bathroom Cleaning",
+          items: [
+            { id:"ur-bleach", name:"Bleach", note:"", priority:1 },
+            { id:"ur-bathroom-spray", name:"Bathroom spray", note:"", priority:1 },
+            { id:"ur-toilet-cleaner", name:"Toilet cleaner", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Cleaning Utensils",
+          items: [
+            { id:"ur-kitchen-roll", name:"Kitchen roll", note:"", priority:1 },
+            { id:"ur-mop-head", name:"Mop head", note:"Vileda", priority:1 },
+            { id:"ur-bottle-brush", name:"Bottle brush", note:"", priority:1 },
+            { id:"ur-rubber-gloves", name:"Rubber gloves", note:"Size M", priority:1 },
+            { id:"ur-sponges", name:"Sponges", note:"", priority:1 },
+            { id:"ur-microfibre", name:"Microfibre cloths", note:"", priority:1 },
+            { id:"ur-duster", name:"Electrostatic duster", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Hand Soap",
+          items: [
+            { id:"ur-handsoap-antibac", name:"Hand soap refill", note:"Antibacterial", priority:1 },
+            { id:"ur-handsoap-neat", name:"Hand soap refill", note:"Neat", priority:1 }
+          ]
+        },
+        {
+          name: "Other Cleaners",
+          items: [
+            { id:"ur-window-cleaner", name:"Window cleaner spray", note:"", priority:1 },
+            { id:"ur-polish", name:"Multi-surface polish", note:"Mr Sheen", priority:1 },
+            { id:"ur-drain-unblocker", name:"Drain unblocker", note:"", priority:1 },
+            { id:"ur-oven-cleaner", name:"Oven cleaner", note:"", priority:1 },
+            { id:"ur-carpet-cleaner", name:"Carpet spot cleaner", note:"", priority:1 },
+            { id:"ur-bicarb", name:"Bicarbonate of soda", note:"", priority:1 },
+            { id:"ur-vinegar", name:"White vinegar", note:"", priority:1 },
+            { id:"ur-citric", name:"Citric acid", note:"", priority:1 },
+            { id:"ur-dettol", name:"Antibacterial spray", note:"Dettol 99.9%", priority:1 }
+          ]
+        }
+      ]
+    },
+
+    /* =====================
+       BATHROOM
+       ===================== */
+    {
+      name: "BATHROOM",
+      sections: [
+        {
+          name: "Bath, Hair & Body",
+          items: [
+            { id:"ba-bubble-kids", name:"Bubble bath", note:"Kids", priority:1 },
+            { id:"ba-bodywash-kids", name:"Body wash", note:"Kids", priority:1 },
+            { id:"ba-shampoo-kids", name:"Shampoo", note:"Kids", priority:1 },
+            { id:"ba-conditioner-kids", name:"Conditioner", note:"Kids", priority:1 },
+            { id:"ba-shampoo-women", name:"Shampoo", note:"Women – Herbal Essences coconut", priority:1 },
+            { id:"ba-conditioner-women", name:"Conditioner", note:"Women – Herbal Essences coconut", priority:1 },
+            { id:"ba-shampoo-men", name:"Shampoo", note:"Men", priority:1 },
+            { id:"ba-shower-radox", name:"Shower gel", note:"Radox", priority:1 },
+            { id:"ba-shower-os", name:"Shower gel", note:"Original Source", priority:1 },
+            { id:"ba-bubble-dove", name:"Bubble bath", note:"Dove", priority:1 },
+            { id:"ba-deo-men", name:"Deodorant", note:"Men", priority:1 },
+            { id:"ba-deo-dove", name:"Deodorant", note:"Dove", priority:1 },
+            { id:"ba-moisturiser", name:"Moisturiser", note:"Aveeno", priority:1 },
+            { id:"ba-sunscreen", name:"Sunscreen", note:"Boots Soltan", priority:1 }
+          ]
+        },
+        {
+          name: "General",
+          items: [
+            { id:"ba-loo-roll", name:"Loo roll", note:"", priority:1 },
+            { id:"ba-wet-wipes", name:"Wet wipes", note:"", priority:1 },
+            { id:"ba-tissues-box", name:"Tissues", note:"Box", priority:1 },
+            { id:"ba-tissues-travel", name:"Tissues", note:"Travel", priority:1 },
+            { id:"ba-cotton-buds", name:"Cotton buds", note:"", priority:1 },
+            { id:"ba-cotton-pads", name:"Cotton pads", note:"Always pads, never balls", priority:1 }
+          ]
+        },
+        {
+          name: "Oral Care",
+          items: [
+            { id:"ba-toothpaste-adults", name:"Toothpaste", note:"Adults", priority:1 },
+            { id:"ba-toothpaste-5", name:"Toothpaste", note:"Child age 5", priority:1 },
+            { id:"ba-toothpaste-8", name:"Toothpaste", note:"Child age 8", priority:1 },
+            { id:"ba-toothbrush-adults", name:"Toothbrushes", note:"Adults", priority:1 },
+            { id:"ba-toothbrush-5", name:"Toothbrush", note:"Child age 5", priority:1 },
+            { id:"ba-toothbrush-8", name:"Toothbrush", note:"Child age 8", priority:1 },
+            { id:"ba-floss", name:"Floss / floss picks", note:"", priority:1 },
+            { id:"ba-mouthwash", name:"Mouthwash", note:"Optional – adults", priority:1 }
+          ]
+        },
+        {
+          name: "Menstrual Care",
+          items: [
+            { id:"ba-pads", name:"Sanitary pads", note:"Flow (pink)", priority:1 },
+            { id:"ba-tampons", name:"Tampons", note:"Lil-lets green & pink", priority:1 },
+            { id:"ba-pantyliners", name:"Pantyliners", note:"Bodyform or Flow ultra-thin", priority:1 }
+          ]
+        },
+        {
+          name: "Medicine Cabinet",
+          items: [
+            { id:"ba-para-adults", name:"Paracetamol", note:"Adults", priority:1 },
+            { id:"ba-para-children", name:"Paracetamol", note:"Children", priority:1 },
+            { id:"ba-ibu-adults", name:"Ibuprofen", note:"Adults", priority:1 },
+            { id:"ba-ibu-children", name:"Ibuprofen", note:"Children", priority:1 },
+            { id:"ba-antihistamine-adults", name:"Antihistamine", note:"Adults", priority:1 },
+            { id:"ba-antihistamine-children", name:"Antihistamine", note:"Children", priority:1 },
+            { id:"ba-plasters", name:"Plasters", note:"Mixed sizes incl. children’s", priority:1 },
+            { id:"ba-antiseptic-cream", name:"Antiseptic cream", note:"", priority:1 },
+            { id:"ba-antiseptic-liquid", name:"Antiseptic liquid", note:"", priority:1 },
+            { id:"ba-dressings", name:"Sterile dressings", note:"", priority:1 },
+            { id:"ba-medical-tape", name:"Medical tape", note:"", priority:1 },
+            { id:"ba-bee-sting", name:"Bee sting cream", note:"", priority:1 }
+          ]
+        }
+      ]
+    },
+
+    /* =====================
+       KITCHEN
+       ===================== */
+    {
+      name: "KITCHEN",
+      sections: [
+        {
+          name: "Oils & Fats",
+          items: [
+            { id:"ki-olive-cooking", name:"Olive oil", note:"Cooking", priority:1 },
+            { id:"ki-olive-salad", name:"Olive oil", note:"Salad", priority:1 },
+            { id:"ki-veg-oil", name:"Vegetable oil", note:"", priority:1 },
+            { id:"ki-sunflower-oil", name:"Sunflower oil", note:"", priority:1 },
+            { id:"ki-sesame-oil", name:"Sesame oil", note:"", priority:1 },
+            { id:"ki-ghee", name:"Ghee", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Vinegars & Acids",
+          items: [
+            { id:"ki-red-wine-vinegar", name:"Red wine vinegar", note:"", priority:1 },
+            { id:"ki-white-wine-vinegar", name:"White wine vinegar", note:"", priority:1 },
+            { id:"ki-malt-vinegar", name:"Malt vinegar", note:"", priority:1 },
+            { id:"ki-balsamic", name:"Balsamic vinegar", note:"", priority:1 },
+            { id:"ki-sherry-vinegar", name:"Sherry vinegar", note:"", priority:1 },
+            { id:"ki-cider-vinegar", name:"Cider vinegar", note:"", priority:1 },
+            { id:"ki-rice-vinegar", name:"Rice vinegar", note:"", priority:1 },
+            { id:"ki-black-rice-vinegar", name:"Black rice vinegar", note:"", priority:1 },
+            { id:"ki-balsamic-glaze", name:"Balsamic glaze", note:"", priority:1 },
+            { id:"ki-pomegranate-molasses", name:"Pomegranate molasses", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Cooking Alcohols",
+          items: [
+            { id:"ki-sherry", name:"Sherry", note:"", priority:1 },
+            { id:"ki-brandy", name:"Brandy", note:"", priority:1 },
+            { id:"ki-port", name:"Port", note:"", priority:1 },
+            { id:"ki-white-wine", name:"White wine", note:"", priority:1 },
+            { id:"ki-red-wine", name:"Red wine", note:"", priority:1 },
+            { id:"ki-shaoxing", name:"Shaoxing wine", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Umami Liquids",
+          items: [
+            { id:"ki-soy", name:"Soy sauce", note:"", priority:1 },
+            { id:"ki-fish-sauce", name:"Fish sauce", note:"", priority:1 },
+            { id:"ki-worcestershire", name:"Worcestershire sauce", note:"", priority:1 },
+            { id:"ki-oyster", name:"Oyster sauce", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Flour & Baking",
+          items: [
+            { id:"ki-plain-flour", name:"Plain flour", note:"", priority:1 },
+            { id:"ki-sr-flour", name:"Self-raising flour", note:"", priority:1 },
+            { id:"ki-bread-flour", name:"Strong bread flour", note:"", priority:1 },
+            { id:"ki-cornflour", name:"Cornflour", note:"", priority:1 },
+            { id:"ki-baking-powder", name:"Baking powder", note:"", priority:1 },
+            { id:"ki-bicarb", name:"Bicarbonate of soda", note:"", priority:1 },
+            { id:"ki-cream-tartar", name:"Cream of tartar", note:"", priority:1 },
+            { id:"ki-yeast", name:"Dried yeast", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Sugars",
+          items: [
+            { id:"ki-granulated-sugar", name:"Granulated sugar", note:"", priority:1 },
+            { id:"ki-caster-sugar", name:"Caster sugar", note:"", priority:1 },
+            { id:"ki-icing-sugar", name:"Icing sugar", note:"", priority:1 },
+            { id:"ki-light-brown-sugar", name:"Soft light brown sugar", note:"", priority:1 },
+            { id:"ki-dark-brown-sugar", name:"Soft dark brown sugar", note:"", priority:1 },
+            { id:"ki-demerara", name:"Demerara sugar", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Dried Staples",
+          items: [
+            { id:"ki-pasta-1", name:"Pasta", note:"Type 1", priority:1 },
+            { id:"ki-pasta-2", name:"Pasta", note:"Type 2", priority:1 },
+            { id:"ki-spaghetti", name:"Spaghetti", note:"", priority:1 },
+            { id:"ki-rice", name:"Rice", note:"", priority:1 },
+            { id:"ki-risotto-rice", name:"Risotto rice", note:"", priority:1 },
+            { id:"ki-couscous", name:"Couscous", note:"", priority:1 },
+            { id:"ki-quinoa", name:"Quinoa", note:"", priority:1 },
+            { id:"ki-red-lentils", name:"Red lentils", note:"", priority:1 },
+            { id:"ki-polenta", name:"Polenta", note:"", priority:1 },
+            { id:"ki-masa", name:"Masa harina", note:"", priority:1 },
+            { id:"ki-rice-paper", name:"Rice paper", note:"", priority:1 },
+            { id:"ki-noodles-soup", name:"Noodles", note:"Soup", priority:1 },
+            { id:"ki-noodles-wok", name:"Noodles", note:"Straight-to-wok", priority:1 },
+            { id:"ki-breadcrumbs", name:"Breadcrumbs", note:"", priority:1 },
+            { id:"ki-oats", name:"Jumbo rolled oats", note:"", priority:1 },
+            { id:"ki-cereal", name:"Breakfast cereal", note:"2 varieties", priority:1 }
+          ]
+        },
+
+        {
+          name: "Tinned Beans & Pulses",
+          items: [
+            { id:"ki-chickpeas", name:"Chickpeas", note:"", priority:1 },
+            { id:"ki-kidney-beans", name:"Kidney beans", note:"", priority:1 },
+            { id:"ki-other-beans", name:"Other beans", note:"3 varieties", priority:1 },
+            { id:"ki-baked-beans", name:"Baked beans", note:"", priority:1 },
+            { id:"ki-green-lentils", name:"Green lentils", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Tinned Fish & Meat",
+          items: [
+            { id:"ki-sardines", name:"Sardines", note:"", priority:1 },
+            { id:"ki-anchovies", name:"Anchovies", note:"", priority:1 },
+            { id:"ki-tuna", name:"Tuna", note:"", priority:1 },
+            { id:"ki-hot-dogs", name:"Hot dogs", note:"In brine", priority:1 }
+          ]
+        },
+
+        {
+          name: "Tinned / Jarred Pastes & Bases",
+          items: [
+            { id:"ki-chopped-tomatoes", name:"Chopped tomatoes", note:"", priority:1 },
+            { id:"ki-whole-tomatoes", name:"Whole tomatoes", note:"", priority:1 },
+            { id:"ki-passata", name:"Tomato passata", note:"", priority:1 },
+            { id:"ki-puree", name:"Tomato purée", note:"", priority:1 },
+            { id:"ki-bolognese", name:"Bolognese sauce", note:"", priority:1 },
+            { id:"ki-coconut-milk", name:"Coconut milk", note:"", priority:1 },
+            { id:"ki-curry-mild", name:"Curry paste", note:"Mild", priority:1 },
+            { id:"ki-curry-spicy", name:"Curry paste", note:"Spicy", priority:1 },
+            { id:"ki-tom-yum", name:"Tom yum paste", note:"", priority:1 },
+            { id:"ki-tomato-soup", name:"Tomato soup", note:"", priority:1 },
+            { id:"ki-pesto", name:"Pesto", note:"", priority:1 },
+            { id:"ki-tahini", name:"Tahini", note:"", priority:1 },
+            { id:"ki-capers", name:"Capers", note:"", priority:1 },
+            { id:"ki-jalapenos", name:"Jalapeños", note:"", priority:1 },
+            { id:"ki-gherkins", name:"Gherkins", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Spreads & Condiments",
+          items: [
+            { id:"ki-ketchup", name:"Tomato ketchup", note:"", priority:1 },
+            { id:"ki-mayo", name:"Mayonnaise", note:"", priority:1 },
+            { id:"ki-mustard-dijon", name:"Mustard", note:"Dijon", priority:1 },
+            { id:"ki-mustard-english", name:"Mustard", note:"English", priority:1 },
+            { id:"ki-mustard-whole", name:"Mustard", note:"Whole grain", priority:1 },
+            { id:"ki-horseradish", name:"Horseradish", note:"", priority:1 },
+            { id:"ki-tabasco", name:"Tabasco", note:"", priority:1 },
+            { id:"ki-hot-sauce", name:"Hot sauce", note:"Current favourite", priority:1 },
+            { id:"ki-sriracha", name:"Sriracha", note:"", priority:1 },
+            { id:"ki-crispy-chilli", name:"Crispy chillies in oil", note:"", priority:1 },
+            { id:"ki-lime-pickle", name:"Lime pickle", note:"", priority:1 },
+            { id:"ki-peanut-butter", name:"Peanut butter", note:"", priority:1 },
+            { id:"ki-jam", name:"Strawberry jam", note:"", priority:1 },
+            { id:"ki-marmite", name:"Marmite", note:"", priority:1 },
+            { id:"ki-honey", name:"Honey", note:"", priority:1 },
+            { id:"ki-maple", name:"Maple syrup", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Salts & Seasoning Boosters",
+          items: [
+            { id:"ki-maldon", name:"Salt flakes", note:"Maldon", priority:1 },
+            { id:"ki-sea-salt", name:"Fine sea salt", note:"", priority:1 },
+            { id:"ki-celery-salt", name:"Celery salt", note:"", priority:1 },
+            { id:"ki-msg", name:"MSG", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Stocks & Umami Bases",
+          items: [
+            { id:"ki-stock-chicken", name:"Stock cubes", note:"Chicken", priority:1 },
+            { id:"ki-stock-veg", name:"Stock cubes", note:"Vegetable", priority:1 },
+            { id:"ki-stock-beef", name:"Stock cubes", note:"Beef", priority:1 },
+            { id:"ki-miso", name:"Miso paste", note:"", priority:1 },
+            { id:"ki-gravy", name:"Gravy granules", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Peppers & Chilli Heat",
+          items: [
+            { id:"ki-black-pepper", name:"Black peppercorns", note:"", priority:1 },
+            { id:"ki-white-pepper", name:"Ground white pepper", note:"", priority:1 },
+            { id:"ki-sichuan", name:"Sichuan pepper", note:"", priority:1 },
+            { id:"ki-chilli-flakes", name:"Chilli flakes", note:"Generic", priority:1 },
+            { id:"ki-cayenne", name:"Cayenne pepper", note:"", priority:1 },
+            { id:"ki-pul-biber", name:"Pul biber", note:"Turkish chilli", priority:1 },
+            { id:"ki-deggi", name:"Deggi mirch", note:"", priority:1 },
+            { id:"ki-smoked-paprika-sweet", name:"Smoked paprika", note:"Sweet", priority:1 },
+            { id:"ki-smoked-paprika-hot", name:"Smoked paprika", note:"Hot", priority:1 },
+            { id:"ki-asian-chillies", name:"Dried Asian chillies", note:"Whole & flakes", priority:1 },
+            { id:"ki-mexican-chillies", name:"Mexican chillies", note:"Whole & blends", priority:1 }
+          ]
+        },
+
+        {
+          name: "Ground Spices & Blends",
+          items: [
+            { id:"ki-ground-coriander", name:"Ground coriander", note:"", priority:1 },
+            { id:"ki-ground-cumin", name:"Ground cumin", note:"", priority:1 },
+            { id:"ki-turmeric", name:"Ground turmeric", note:"", priority:1 },
+            { id:"ki-ginger", name:"Ground ginger", note:"", priority:1 },
+            { id:"ki-cinnamon", name:"Ground cinnamon", note:"", priority:1 },
+            { id:"ki-nutmeg", name:"Ground nutmeg", note:"", priority:1 },
+            { id:"ki-allspice", name:"Ground allspice", note:"", priority:1 },
+            { id:"ki-cloves", name:"Ground cloves", note:"", priority:1 },
+            { id:"ki-sumac", name:"Ground sumac", note:"", priority:1 },
+            { id:"ki-fenugreek", name:"Ground fenugreek", note:"", priority:1 },
+            { id:"ki-curry-powder", name:"Curry powder", note:"2 varieties", priority:1 },
+            { id:"ki-garam-masala", name:"Garam masala", note:"", priority:1 },
+            { id:"ki-five-spice", name:"Chinese five spice", note:"", priority:1 },
+            { id:"ki-ras-el-hanout", name:"Ras el hanout", note:"", priority:1 },
+            { id:"ki-zaatar", name:"Zaatar", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Whole Spices, Seeds & Nuts",
+          items: [
+            { id:"ki-cardamom-green", name:"Cardamom pods", note:"Green", priority:1 },
+            { id:"ki-cardamom-black", name:"Cardamom pods", note:"Black", priority:1 },
+            { id:"ki-mustard-seeds", name:"Mustard seeds", note:"", priority:1 },
+            { id:"ki-star-anise", name:"Star anise", note:"", priority:1 },
+            { id:"ki-cloves-whole", name:"Cloves", note:"Whole", priority:1 },
+            { id:"ki-bay", name:"Bay leaves", note:"", priority:1 },
+            { id:"ki-cinnamon-sticks", name:"Cinnamon sticks", note:"", priority:1 },
+            { id:"ki-fenugreek-leaves", name:"Dried fenugreek leaves", note:"", priority:1 },
+            { id:"ki-fennel", name:"Fennel seeds", note:"", priority:1 },
+            { id:"ki-cumin-seeds", name:"Cumin seeds", note:"", priority:1 },
+            { id:"ki-nigella", name:"Nigella seeds", note:"", priority:1 },
+            { id:"ki-sesame-white", name:"Sesame seeds", note:"White", priority:1 },
+            { id:"ki-sesame-black", name:"Sesame seeds", note:"Black", priority:1 },
+            { id:"ki-mixed-seeds", name:"Mixed seeds", note:"Sunflower, pumpkin etc.", priority:1 },
+            { id:"ki-pine-nuts", name:"Pine nuts", note:"", priority:1 },
+            { id:"ki-cashews", name:"Cashew nuts", note:"", priority:1 },
+            { id:"ki-peanuts", name:"Peanuts", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Dried Herbs & Aromatics",
+          items: [
+            { id:"ki-parsley", name:"Parsley", note:"", priority:1 },
+            { id:"ki-rosemary", name:"Rosemary", note:"", priority:1 },
+            { id:"ki-thyme", name:"Thyme", note:"", priority:1 },
+            { id:"ki-oregano", name:"Oregano", note:"", priority:1 },
+            { id:"ki-coriander-leaf", name:"Coriander leaf", note:"", priority:1 },
+            { id:"ki-mint", name:"Mint", note:"", priority:1 },
+            { id:"ki-tarragon", name:"Tarragon", note:"", priority:1 },
+            { id:"ki-marjoram", name:"Marjoram", note:"", priority:1 },
+            { id:"ki-basil", name:"Basil", note:"", priority:1 },
+            { id:"ki-onion-powder", name:"Onion powder", note:"", priority:1 },
+            { id:"ki-garlic-powder", name:"Garlic powder", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Hot Drinks",
+          items: [
+            { id:"ki-coffee", name:"Coffee beans", note:"", priority:1 },
+            { id:"ki-tea-breakfast", name:"Tea bags", note:"Breakfast", priority:1 },
+            { id:"ki-tea-earl-grey", name:"Tea bags", note:"Earl Grey", priority:1 },
+            { id:"ki-tea-ginger", name:"Tea bags", note:"Ginger", priority:1 },
+            { id:"ki-tea-green", name:"Tea bags", note:"Green", priority:1 },
+            { id:"ki-hot-chocolate", name:"Hot chocolate", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Cold Drinks",
+          items: [
+            { id:"ki-squash-blackcurrant", name:"Squash", note:"Blackcurrant", priority:1 },
+            { id:"ki-squash-alt", name:"Squash", note:"Alternative", priority:1 },
+            { id:"ki-lime-cordial", name:"Lime cordial", note:"", priority:1 }
+          ]
+        },
+
+        {
+          name: "Kitchen Disposables",
+          items: [
+            { id:"ki-sandwich-bags", name:"Sandwich bags", note:"", priority:1 },
+            { id:"ki-freezer-bags", name:"Freezer bags", note:"", priority:1 },
+            { id:"ki-foil", name:"Tin foil", note:"", priority:1 },
+            { id:"ki-parchment", name:"Baking parchment / greaseproof paper", note:"", priority:1 },
+            { id:"ki-cling-film", name:"Cling film", note:"", priority:1 },
+            { id:"ki-coffee-filters", name:"Coffee filters", note:"", priority:1 },
+            { id:"ki-labels", name:"Labels", note:"", priority:1 }
+          ]
+        }
+      ]
+    },
+
+    /* =====================
+       FREEZER
+       ===================== */
+    {
+      name: "FREEZER",
+      sections: [
+        {
+          name: "Frozen Vegetables",
+          items: [
+            { id:"fr-peas", name:"Peas", note:"", priority:1 },
+            { id:"fr-sweetcorn", name:"Sweetcorn", note:"", priority:1 },
+            { id:"fr-spinach", name:"Spinach", note:"", priority:1 },
+            { id:"fr-edamame", name:"Edamame beans", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Frozen Protein",
+          items: [
+            { id:"fr-fish-fillets", name:"White fish fillets", note:"", priority:1 },
+            { id:"fr-chicken", name:"Chicken pieces", note:"", priority:1 },
+            { id:"fr-fish-fingers", name:"Fish fingers", note:"", priority:1 },
+            { id:"fr-prawns", name:"Prawns / seafood", note:"", priority:1 },
+            { id:"fr-nuggets", name:"Chicken nuggets / dippers", note:"", priority:1 },
+            { id:"fr-meatballs", name:"IKEA meatballs", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Frozen Carbs & Bread",
+          items: [
+            { id:"fr-tortillas", name:"Tortillas", note:"", priority:1 },
+            { id:"fr-chips", name:"Chips", note:"", priority:1 },
+            { id:"fr-sliced-bread", name:"Sliced bread", note:"", priority:1 },
+            { id:"fr-parathas", name:"Parathas", note:"", priority:1 },
+            { id:"fr-pitta", name:"Pitta bread", note:"", priority:1 },
+            { id:"fr-yorkshire", name:"Yorkshire puddings", note:"", priority:1 }
+          ]
+        },
+        {
+          name: "Frozen Desserts",
+          items: [
+            { id:"fr-ice-cream-tub", name:"Ice cream", note:"Tub", priority:1 },
+            { id:"fr-ice-cream-sticks", name:"Ice creams", note:"Sticks", priority:1 },
+            { id:"fr-lollies", name:"Ice lollies", note:"Sticks", priority:1 }
+          ]
+        },
+        {
+          name: "Frozen Aromatics",
+          items: [
+            { id:"fr-garlic", name:"Garlic blocks", note:"", priority:1 },
+            { id:"fr-ginger", name:"Ginger blocks", note:"", priority:1 },
+            { id:"fr-kaffir", name:"Kaffir lime leaves", note:"", priority:1 },
+            { id:"fr-lemongrass", name:"Lemongrass", note:"", priority:1 }
+          ]
+        }
+      ]
+    }
+
+  ]
+};
+
+/* ============================================================
+   DATA & PERSISTENCE
+   ------------------------------------------------------------
+   - Inventory is the single source of truth
+   - Shopping list is ephemeral
+   - All localStorage reads/writes live here
+   ============================================================ */
+
+function loadInventory(){
+  const saved = localStorage.getItem("inventoryData");
+  return saved ? JSON.parse(saved) : structuredClone(DEFAULT_DATA);
+}
+
+function saveInventory(){
+  localStorage.setItem("inventoryData", JSON.stringify(DATA));
+}
+
+
+let DATA = loadInventory();
+
+// Clamp all item priorities to range 1–3 (one-time hygiene + future-proofing)
+function normalizePriorities(){
+  let changed = false;
+  DATA.locations.forEach(loc => {
+    loc.sections.forEach(sec => {
+      sec.items.forEach(it => {
+        let p = parseInt(it.priority, 10);
+        if(!Number.isFinite(p)) p = 1;
+        if(p < 1) p = 1;
+        if(p > 3) p = 3;
+        if(it.priority !== p){
+          it.priority = p;
+          changed = true;
+        }
+      });
+    });
+  });
+  if(changed) saveInventory();
+}
+normalizePriorities();
+
+
+
+/* ============================================================
+   SHOPPING LIST — PERSISTENCE
+   ------------------------------------------------------------
+   Stored in localStorage under key "shoppingList".
+   Each entry: { id, text, checked }
+   ============================================================ */
+
+function loadShoppingList(){
+  try{
+    const saved = localStorage.getItem("shoppingList");
+    return saved ? JSON.parse(saved) : [];
+  } catch(e){
+    return [];
+  }
+}
+
+function saveShoppingList(){
+  localStorage.setItem("shoppingList", JSON.stringify(shoppingList));
+}
+
+function makeId(prefix="sl"){
+  return prefix + "-" + Math.random().toString(16).slice(2) + "-" + Date.now().toString(16);
+}
+
+
+function makeInventoryId(prefix="inv"){
+  return prefix + "-" + Math.random().toString(16).slice(2) + "-" + Date.now().toString(16);
+}
+
+
+/* ============================================================
+   LANDMARK 2 — GLOBAL STATE
+   ------------------------------------------------------------
+   Stocktake navigation uses these indices.
+   Inventory editor uses inv* indices.
+   Inventory list (overview) expansion + reorder state is separate.
+   ============================================================ */
+
+// Stocktake indices
+let locIdx = 0;
+let secIdx = 0;
+let itemIdx = 0;
+
+// Priority-based stocktake
+let stocktakeMaxPriority = 3;        // 1=Fast, 2=Regular, 3=Full
+let stocktakeList = [];              // flat list of {locIdx, secIdx, itemIdx}
+let stocktakePos = 0;                // cursor in stocktakeList
+let stocktakeStarted = false;        // setup screen vs run screen
+
+
+function updateStocktakeControls(){
+  // Hide bottom add/view buttons until the user begins a stocktake
+  const bottom = document.querySelector(".stocktake-bottom");
+  if(!bottom) return;
+  bottom.style.display = stocktakeStarted ? "" : "none";
+}
+
+/* ============================================================
+   SHOPPING LIST — OUTCOME LAYER
+   ------------------------------------------------------------
+   - Flat, ephemeral list
+   - Checkboxes allowed
+   - Safe to clear or rebuild at any time
+   ============================================================ */
+
+let shoppingList = loadShoppingList();
+/* ============================================================
+   Shopping List (UI helpers)
+   ------------------------------------------------------------
+   - Preview shows the last 3 items added (newest-first).
+   - Full list is shown in a modal.
+   ============================================================ */
+
+
+function shoppingListToLines(includeChecked=true){
+  if(!shoppingList.length) return [];
+  return shoppingList.map(it => {
+    const box = includeChecked ? (it.checked ? "[x] " : "[ ] ") : "";
+    return box + it.text;
+  });
+}
+
+/* ============================================================
+   Shopping List (UI helpers)
+   ------------------------------------------------------------
+   - Shared between Stocktake, Shopping List screen, and modal.
+   ============================================================ */
+
+function renderShoppingListViews(){
+  // Stocktake modal (plain text)
+  if(listFullEl){
+    const lines = shoppingListToLines(true);
+    listFullEl.textContent = lines.length ? lines.join("\n") : "— empty —";
+  }
+
+  // Shopping list screen (interactive list)
+  renderShoppingListScreen();
+}
+
+/* ============================================================
+   Shopping List Screen — Rendering + Actions
+   ============================================================ */
+
+let slReorderMode = false;
+let draggedSlEl = null;
+
+function renderShoppingListScreen(){
+  if(!shoppingListScreen || shoppingListScreen.classList.contains("hidden")) return;
+  if(!shoppingListContainer) return;
+
+  shoppingListContainer.innerHTML = "";
+
+  if(!shoppingList.length){
+    const empty = document.createElement("div");
+    empty.style.padding = "10px";
+    empty.style.color = "var(--muted)";
+    empty.textContent = "— empty —";
+    shoppingListContainer.appendChild(empty);
+    return;
+  }
+
+  shoppingList.forEach((it, idx) => {
+    const row = document.createElement("div");
+    row.className = "sl-row" + (it.checked ? " sl-checked" : "");
+    row.dataset.idx = String(idx);
+
+    const left = document.createElement("div");
+    left.className = "sl-left";
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !!it.checked;
+    cb.addEventListener("change", () => {
+      it.checked = cb.checked;
+      saveShoppingList();
+      renderShoppingListViews();
+    });
+
+    const txt = document.createElement("div");
+    txt.className = "sl-text";
+    txt.textContent = it.text;
+
+    // Tap-to-edit (does NOT affect inventory)
+    wireLongPress(txt, () => {
+  if(slReorderMode) return;
+  openShoppingEditModal(idx);
+});
+
+
+    left.appendChild(cb);
+    left.appendChild(txt);
+
+    const handle = document.createElement("span");
+    handle.className = "sl-handle";
+    handle.textContent = "≡";
+
+    handle.addEventListener("pointerdown", (e) => {
+      if(!slReorderMode) return;
+      e.preventDefault();
+      draggedSlEl = row;
+      row.classList.add("dragging");
+      handle.setPointerCapture(e.pointerId);
+    });
+
+    row.appendChild(left);
+    row.appendChild(handle);
+    shoppingListContainer.appendChild(row);
+  });
+
+  if(slReorderMode){
+    shoppingListContainer.classList.add("sl-reorder-mode");
+  } else {
+    shoppingListContainer.classList.remove("sl-reorder-mode");
+  }
+}
+
+// Reorder move handler (slot-by-slot)
+document.addEventListener("pointermove", (e) => {
+  if(!slReorderMode) return;
+  if(!draggedSlEl) return;
+  if(!shoppingListContainer || !shoppingListContainer.contains(draggedSlEl)) return;
+
+  e.preventDefault();
+
+  const rows = Array.from(shoppingListContainer.querySelectorAll(".sl-row"));
+  const fromIndex = rows.indexOf(draggedSlEl);
+  if(fromIndex === -1) return;
+
+  for(let i=0;i<rows.length;i++){
+    if(i===fromIndex) continue;
+    const other = rows[i];
+    const rect = other.getBoundingClientRect();
+    const midpoint = rect.top + rect.height/2;
+
+    const movingDown = e.clientY > midpoint && i > fromIndex;
+    const movingUp   = e.clientY < midpoint && i < fromIndex;
+
+    if(movingDown || movingUp){
+      [shoppingList[fromIndex], shoppingList[i]] = [shoppingList[i], shoppingList[fromIndex]];
+      saveShoppingList();
+
+      const container = shoppingListContainer;
+      const a = rows[fromIndex];
+      const b = rows[i];
+      const aNext = a.nextSibling;
+      const bNext = b.nextSibling;
+
+      if(aNext === b){
+        container.insertBefore(b, a);
+      } else if(bNext === a){
+        container.insertBefore(a, b);
+      } else {
+        container.insertBefore(a, bNext);
+        container.insertBefore(b, aNext);
+      }
+      break;
+    }
+  }
+}, { passive:false });
+
+document.addEventListener("pointerup", () => {
+  if(draggedSlEl){
+    draggedSlEl.classList.remove("dragging");
+    draggedSlEl = null;
+    renderShoppingListViews();
+  }
+});
+
+
+/* ============================================================
+   SHOPPING LIST EDIT MODAL — LIFECYCLE OWNER
+   ============================================================ */
+
+function initShoppingEditModal(){
+  if(!shoppingEditModal) return;
+  // Cancel button
+  if(btnSLEditCancel){
+    btnSLEditCancel.onclick = () => {
+      closeShoppingEditModal();
+    };
+  }
+
+  // Save button
+  if(btnSLEditSave){
+    btnSLEditSave.onclick = () => {
+      if(slEditIdx === null) return;
+      const item = shoppingList[slEditIdx];
+      if(!item) return;
+
+      item.text = modalSLEditName.value.trim();
+
+      saveShoppingList();
+      renderShoppingListViews();
+
+      closeShoppingEditModal();
+    };
+  }
+
+  // Backdrop click
+  if(shoppingEditModal){
+    shoppingEditModal.addEventListener("click", (e) => {
+      if(e.target === shoppingEditModal){
+        closeShoppingEditModal();
+      }
+    });
+  }
+}
+
+
+/* ============================================================
+   Add From Inventory — Modal (Shopping List)
+   ------------------------------------------------------------
+   - Read-only inventory tree with expand/collapse
+   - Multi-select via checkboxes
+   - Optional priority filter (P1 / P1–2 / P1–3)
+   - Selection persists across expand/collapse within the modal
+   - Closing the modal with selections prompts: Add or Discard
+   ============================================================ */
+
+let afiMaxPriority = 3;
+const afiSelectedKeys = new Set();   // keys like "loc|sec|item"
+const afiExpandedLocations = new Set(); // locIdx as string
+const afiExpandedSections  = new Set(); // "locIdx-secIdx"
+
+function afiKey(locIdx, secIdx, itemIdx){
+  return locIdx + "|" + secIdx + "|" + itemIdx;
+}
+
+function afiItemText(item){
+  const name = String(item?.name || "").trim();
+  const note = String(item?.note || "").trim();
+  return note ? (name + " — " + note) : name;
+}
+
+function afiGetSelectedCount(){
+  return afiSelectedKeys.size;
+}
+
+function afiUpdateAddButton(){
+  if(!btnAfiAdd) return;
+  const n = afiGetSelectedCount();
+  btnAfiAdd.textContent = "Add " + n + " item" + (n === 1 ? "" : "s");
+  btnAfiAdd.disabled = (n === 0);
+}
+
+function afiSetPriorityFilter(maxP){
+  afiMaxPriority = Math.max(1, Math.min(3, parseInt(maxP, 10) || 3));
+  afiPriorityRadios.forEach(r => r.checked = (parseInt(r.value, 10) === afiMaxPriority));
+  afiRenderList();
+}
+
+function afiClearState(){
+  afiSelectedKeys.clear();
+  afiExpandedLocations.clear();
+  afiExpandedSections.clear();
+  afiMaxPriority = 3;
+  // Reset UI radios to P1–3 if present
+  afiPriorityRadios.forEach(r => r.checked = (r.value === "3"));
+  afiUpdateAddButton();
+}
+
+function openAddFromInventoryModal(){
+  if(!addFromInventoryModal) return;
+
+  // If shopping list reorder mode is active, turn it off (explicit modes only)
+  if(slReorderMode){
+    slReorderMode = false;
+    if(btnSLReorder) btnSLReorder.classList.toggle("active", false);
+    renderShoppingListViews();
+  }
+
+  // Fresh state each open (no persistence across close)
+  afiClearState();
+
+  // Default: expand nothing (calm), but keep list visible
+  addFromInventoryModal.classList.remove("hidden");
+  afiRenderList();
+}
+
+function closeAddFromInventoryModalHard(){
+  if(!addFromInventoryModal) return;
+  addFromInventoryModal.classList.add("hidden");
+  afiCloseConfirmModal?.classList.add("hidden");
+  afiClearState();
+}
+
+function requestCloseAddFromInventoryModal(){
+  const n = afiGetSelectedCount();
+  if(n > 0){
+    // Ask what to do with selected items
+    if(afiCloseConfirmText){
+      afiCloseConfirmText.textContent =
+        "You have " + n + " selected item" + (n === 1 ? "" : "s") + ".";
+    }
+    afiCloseConfirmModal?.classList.remove("hidden");
+    return;
+  }
+  closeAddFromInventoryModalHard();
+}
+
+function afiRenderList(){
+  if(!afiListEl) return;
+  afiListEl.innerHTML = "";
+
+  if(!DATA?.locations?.length){
+    const empty = document.createElement("div");
+    empty.style.padding = "10px";
+    empty.style.color = "var(--muted)";
+    empty.textContent = "— empty —";
+    afiListEl.appendChild(empty);
+    afiUpdateAddButton();
+    return;
+  }
+
+  DATA.locations.forEach((loc, locIdx) => {
+    const locKey = String(locIdx);
+    const locExpanded = afiExpandedLocations.has(locKey);
+
+    const locRow = document.createElement("div");
+    locRow.className = "afi-location";
+    locRow.innerHTML = `
+      <span>${escapeHtml(loc.name)}</span>
+      <span class="afi-caret">${locExpanded ? "▾" : "▸"}</span>
+    `;
+    locRow.onclick = () => {
+      if(afiExpandedLocations.has(locKey)) afiExpandedLocations.delete(locKey);
+      else afiExpandedLocations.add(locKey);
+      afiRenderList();
+    };
+    afiListEl.appendChild(locRow);
+
+    if(!locExpanded) return;
+
+    loc.sections.forEach((sec, secIdx) => {
+      const secKey = locIdx + "-" + secIdx;
+      const secExpanded = afiExpandedSections.has(secKey);
+
+      const secRow = document.createElement("div");
+      secRow.className = "afi-section";
+      secRow.innerHTML = `
+        <span>${escapeHtml(sec.name)}</span>
+        <span class="afi-caret">${secExpanded ? "▾" : "▸"}</span>
+      `;
+      secRow.onclick = () => {
+        if(afiExpandedSections.has(secKey)) afiExpandedSections.delete(secKey);
+        else afiExpandedSections.add(secKey);
+        afiRenderList();
+      };
+      afiListEl.appendChild(secRow);
+
+      if(!secExpanded) return;
+
+      const visibleItems = (sec.items || []).filter(it => (parseInt(it.priority, 10) || 1) <= afiMaxPriority);
+
+      if(!visibleItems.length){
+        const none = document.createElement("div");
+        none.className = "afi-item";
+        none.innerHTML = `<div class="afi-itemText afi-muted">— no items in this filter —</div>`;
+        afiListEl.appendChild(none);
+        return;
+      }
+
+      visibleItems.forEach((item) => {
+        const itemIdx = sec.items.indexOf(item);
+        const key = afiKey(locIdx, secIdx, itemIdx);
+        const checked = afiSelectedKeys.has(key);
+
+        const row = document.createElement("div");
+        row.className = "afi-item";
+
+        const safeText = escapeHtml(afiItemText(item));
+
+        row.innerHTML = `
+          <label>
+            <input type="checkbox" ${checked ? "checked" : ""} />
+            <span class="afi-itemText">${safeText}</span>
+          </label>
+        `;
+
+        const cb = row.querySelector("input[type=checkbox]");
+        cb.addEventListener("change", () => {
+          if(cb.checked) afiSelectedKeys.add(key);
+          else afiSelectedKeys.delete(key);
+          afiUpdateAddButton();
+        });
+
+        afiListEl.appendChild(row);
+      });
+    });
+  });
+
+  afiUpdateAddButton();
+}
+
+function afiAddSelectedToShoppingList(){
+  const keys = Array.from(afiSelectedKeys);
+  if(!keys.length) return 0;
+
+  const texts = [];
+  keys.forEach(k => {
+    const parts = k.split("|");
+    if(parts.length !== 3) return;
+    const li = parseInt(parts[0], 10);
+    const si = parseInt(parts[1], 10);
+    const ii = parseInt(parts[2], 10);
+    const item = DATA?.locations?.[li]?.sections?.[si]?.items?.[ii];
+    if(!item) return;
+    const text = afiItemText(item);
+    if(!text) return;
+    texts.push(text);
+  });
+
+  if(!texts.length) return 0;
+
+  // Batch add (duplicates allowed)
+  for(const t of texts){
+    shoppingList.unshift({ id: makeId(), text: t, checked: false });
+  }
+  saveShoppingList();
+  renderShoppingListViews();
+  showToast("Added " + texts.length + " item" + (texts.length === 1 ? "" : "s"));
+  return texts.length;
+}
+
+
+
+let slEditIdx = null;
+
+function openShoppingEditModal(idx){
+  if(idx == null || idx < 0 || idx >= shoppingList.length) return;
+  slEditIdx = idx;
+  shoppingEditModal.classList.remove("hidden");
+  modalSLEditName.value = shoppingList[idx].text;
+  setTimeout(() => modalSLEditName.focus(), 50);
+}
+
+function closeShoppingEditModal(){
+  shoppingEditModal.classList.add("hidden");
+  slEditIdx = null;
+}
+
+function openShoppingAddModal(){
+  shoppingAddModal.classList.remove("hidden");
+  modalSLItemName.value = "";
+  setTimeout(() => modalSLItemName.focus(), 50);
+}
+
+function closeShoppingAddModal(){
+  shoppingAddModal.classList.add("hidden");
+}
+
+function addShoppingText(textValue){
+  const t = String(textValue || "").trim();
+  if(!t) return;
+
+  shoppingList.unshift({ id: makeId(), text: t, checked: false });
+  saveShoppingList();
+  renderShoppingListViews();
+  showToast("Added");
+}
+
+
+
+
+let toastTimer = null;
+let toastClickHandler = null;
+
+function showToast(msg, onClick){
+  if(toastEl) {
+    toastEl.textContent = msg;
+    toastEl.onclick = null;
+    toastEl.style.cursor = "";
+  }
+
+  if(toastModalEl) {
+    toastModalEl.textContent = msg;
+    toastModalEl.onclick = null;
+    toastModalEl.style.cursor = "";
+  }
+
+  if(toastShoppingEl) {
+    toastShoppingEl.textContent = msg;
+    toastShoppingEl.onclick = null;
+    toastShoppingEl.style.cursor = "";
+  }
+
+  // If a click handler is provided, wire it once
+  if (typeof onClick === "function") {
+    toastClickHandler = () => {
+      onClick();
+      clearToast();
+    };
+
+    [toastEl, toastModalEl, toastShoppingEl].forEach(el => {
+      if (!el) return;
+      el.onclick = toastClickHandler;
+      el.style.cursor = "pointer";
+    });
+  }
+
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(clearToast, 4000);
+}
+
+function clearToast(){
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = null;
+  toastClickHandler = null;
+
+  [toastEl, toastModalEl, toastShoppingEl].forEach(el => {
+    if (!el) return;
+    el.textContent = "";
+    el.onclick = null;
+    el.style.cursor = "";
+  });
+}
+
+
+
+function openShoppingListModal(){
+  renderShoppingListViews();
+  shoppingListModal.classList.remove("hidden");
+}
+
+function closeShoppingListModal(){
+  shoppingListModal.classList.add("hidden");
+  if(toastModalEl) toastModalEl.textContent = "";
+}
+
+
+let stocktakeDone = false;
+
+
+
+// Inventory overview UI state (collapsing)
+const expandedLocations = new Set(); // set of "locIdx" strings
+const expandedSections  = new Set(); // set of "locIdx-secIdx" strings
+
+// Long press timing (inventory list)
+const LONG_PRESS_MS = 500;
+
+/* ============================================================
+   LANDMARK 3 — DOM REFERENCES (THE ONLY PLACE WE GRAB ELEMENTS)
+   ------------------------------------------------------------
+   If it’s not here, don’t touch it elsewhere.
+   ============================================================ */
+
+// Screens
+const stocktakeScreen   = document.getElementById("stocktakeScreen");
+const inventoryOverview = document.getElementById("inventoryOverview");
+const inventoryScreen   = document.getElementById("inventoryScreen");
+const shoppingListScreen = document.getElementById("shoppingListScreen");
+
+
+// Top tabs
+const tabShopping  = document.getElementById("tabShopping");
+const tabStocktake = document.getElementById("tabStocktake");
+const tabInventory = document.getElementById("tabInventory");
+
+// Inventory overview controls
+const btnExpand  = document.getElementById("btnExpand");
+const btnCollapse= document.getElementById("btnCollapse");
+const btnReorder = document.getElementById("btnReorder");
+const btnInvNew = document.getElementById("btnInvNew");
+const inventoryList = document.getElementById("inventoryList");
+
+// Inventory editor open/close
+const btnOpenInventoryEditor  = document.getElementById("btnOpenInventoryEditor");
+const btnCloseInventoryEditor = document.getElementById("btnCloseInventoryEditor");
+
+// Stocktake UI
+const locationEl = document.getElementById("location");
+const sectionEl  = document.getElementById("section");
+const itemNameEl = document.getElementById("itemName");
+const itemNoteEl = document.getElementById("itemNote");
+const toastEl    = document.getElementById("toast");
+const listPreviewEl = document.getElementById("listPreview");
+const listFullEl    = document.getElementById("listFull");
+const btnAdd     = document.getElementById("btnAdd");
+const btnSelectAll = document.getElementById("btnSelectAll");
+const btnViewList   = document.getElementById("btnViewList");
+
+const btnAbortStocktake = document.getElementById("btnAbortStocktake");
+const btnDoneStocktake  = document.getElementById("btnDoneStocktake");
+const btnListClose  = document.getElementById("btnListClose");
+const shoppingListModal = document.getElementById("shoppingListModal");
+const toastModalEl  = document.getElementById("toastModal");
+const locPrev    = document.getElementById("locPrev");
+const locNext    = document.getElementById("locNext");
+const secPrev    = document.getElementById("secPrev");
+const secNext    = document.getElementById("secNext");
+const itemPrev   = document.getElementById("itemPrev");
+const itemNext   = document.getElementById("itemNext");
+
+// Stocktake setup UI
+const stocktakeSetupEl = document.getElementById("stocktakeSetup");
+const stocktakeRunEl   = document.getElementById("stocktakeRun");
+const choiceP1 = document.getElementById("choiceP1");
+const choiceP2 = document.getElementById("choiceP2");
+const choiceP3 = document.getElementById("choiceP3");
+const btnBeginStocktake = document.getElementById("btnBeginStocktake");
+const toastSetupEl = document.getElementById("toastSetup");
+
+
+// Shopping list screen UI
+const shoppingListContainer = document.getElementById("shoppingListContainer");
+const btnSLAdd = document.getElementById("btnSLAdd");
+const btnSLReorder = document.getElementById("btnSLReorder");
+const btnSLAddFromInv = document.getElementById("btnSLAddFromInv");
+const btnSLClearChecked = document.getElementById("btnSLClearChecked");
+const btnSLClearAll = document.getElementById("btnSLClearAll");
+const toastShoppingEl = document.getElementById("toastShopping");
+const btnSLCopy = document.getElementById("btnSLCopy");
+
+// Shopping list add modal
+const shoppingAddModal = document.getElementById("shoppingAddModal");
+const modalSLItemName = document.getElementById("modalSLItemName");
+const btnSLAddCancel = document.getElementById("btnSLAddCancel");
+const btnSLAddSave = document.getElementById("btnSLAddSave");
+
+// Shopping list edit modal
+const shoppingEditModal = document.getElementById("shoppingEditModal");
+const modalSLEditName = document.getElementById("modalSLEditName");
+const btnSLEditCancel = document.getElementById("btnSLEditCancel");
+const btnSLEditSave = document.getElementById("btnSLEditSave");
+
+
+// Add-from-inventory modal
+const addFromInventoryModal = document.getElementById("addFromInventoryModal");
+const afiListEl = document.getElementById("afiList");
+const btnAfiCancel = document.getElementById("btnAfiCancel");
+const btnAfiAdd = document.getElementById("btnAfiAdd");
+const afiPriorityRadios = Array.from(document.querySelectorAll('input[name="afiPriority"]'));
+
+// Add-from-inventory close confirm
+const afiCloseConfirmModal = document.getElementById("afiCloseConfirmModal");
+const afiCloseConfirmText = document.getElementById("afiCloseConfirmText");
+const btnAfiCloseDiscard = document.getElementById("btnAfiCloseDiscard");
+const btnAfiCloseAdd = document.getElementById("btnAfiCloseAdd");
+
+
+
+
+
+
+/* ============================================================
+   Item Modal — Priority radios (no keyboard)
+   ------------------------------------------------------------
+   UI = radio pills, stored value = hidden input #modalItemPriority
+   ============================================================ */
+const modalItemPriorityRadios = Array.from(document.querySelectorAll('input[name="modalItemPriorityRadio"]'));
+
+function setModalPriorityValue(p){
+  const v = String(Math.max(1, Math.min(3, parseInt(p, 10) || 1)));
+  if(modalItemPriority) modalItemPriority.value = v;
+  modalItemPriorityRadios.forEach(r => r.checked = (r.value === v));
+}
+
+function getModalPriorityValue(){
+  // Prefer checked radio, fall back to hidden input
+  const checked = modalItemPriorityRadios.find(r => r.checked);
+  if(checked) return parseInt(checked.value, 10) || 1;
+  return parseInt(modalItemPriority?.value, 10) || 1;
+}
+
+// Keep hidden input in sync when user taps a radio
+modalItemPriorityRadios.forEach(r => {
+  r.addEventListener("change", () => setModalPriorityValue(r.value));
+});
+
+
+// New inventory modal (create location/section/item)
+const newInventoryModal   = document.getElementById("newInventoryModal");
+const newInvType          = document.getElementById("newInvType");
+const newInvFieldsLocation= document.getElementById("newInvFieldsLocation");
+const newInvFieldsSection = document.getElementById("newInvFieldsSection");
+const newInvFieldsItem    = document.getElementById("newInvFieldsItem");
+const newLocName          = document.getElementById("newLocName");
+const newSecName          = document.getElementById("newSecName");
+const newSecLocation      = document.getElementById("newSecLocation");
+const newItemNameInput    = document.getElementById("newItemName");
+const newItemNoteInput    = document.getElementById("newItemNote");
+const newItemPriorityInput= document.getElementById("newItemPriority");
+const newItemLocation     = document.getElementById("newItemLocation");
+const newItemSection      = document.getElementById("newItemSection");
+const btnNewInvCancel     = document.getElementById("btnNewInvCancel");
+const btnNewInvCreate     = document.getElementById("btnNewInvCreate");
+
+
+
+/* ============================================================
+   LANDMARK 4 — SMALL DATA HELPERS
+   ============================================================ */
+
+const curLoc   = () => DATA.locations[locIdx];
+const curSec   = () => curLoc().sections[secIdx];
+const curItems = () => curSec().items;
+const curItem  = () => curItems()[itemIdx];
+
+/* ============================================================
+   STOCKTAKE — TASK LAYER
+   ------------------------------------------------------------
+   - Explicit task with lifecycle
+   - Traversal mode is primary
+   - List-based mode delegated to inventory selection
+   ============================================================ */
+
+/* ============================================================
+   LANDMARK 5 — STOCKTAKE (RENDER + NAVIGATION)
+   ============================================================ */
+
+function renderStocktake(){
+  renderShoppingListViews();
+
+  const controlsRow = document.querySelector(".controls");
+  const listRow = document.querySelector(".stocktakeListButtonRow");
+
+  // Setup vs run
+  if(!stocktakeStarted){
+    if(stocktakeSetupEl) stocktakeSetupEl.classList.remove("hidden");
+    if(stocktakeRunEl) stocktakeRunEl.classList.add("hidden");
+
+    // Bottom dock is hidden by updateStocktakeControls(), but keep our extra buttons tidy too.
+    if(btnAbortStocktake) btnAbortStocktake.classList.add("hidden");
+    if(btnDoneStocktake) btnDoneStocktake.classList.add("hidden");
+    if(controlsRow) controlsRow.style.display = "";
+
+    // Clear run text
+    if(locationEl) locationEl.textContent = "";
+    if(sectionEl) sectionEl.textContent = "";
+    if(itemNameEl) itemNameEl.textContent = "";
+    if(itemNoteEl) itemNoteEl.textContent = "";
+    return;
+  
+  speakItemName();
+} else {
+    if(stocktakeSetupEl) stocktakeSetupEl.classList.add("hidden");
+    if(stocktakeRunEl) stocktakeRunEl.classList.remove("hidden");
+  }
+
+  // Stocktake underway or complete: show bottom dock
+  updateStocktakeControls();
+
+  if(stocktakeDone){
+    // Completion screen
+    if(itemNameEl) itemNameEl.textContent = "✔ Stocktake complete";
+    if(itemNoteEl) itemNoteEl.textContent = "";
+
+    // Hide traversal controls, show Done
+    if(controlsRow) controlsRow.style.display = "none";
+    if(btnAbortStocktake) btnAbortStocktake.classList.add("hidden");
+    if(btnDoneStocktake) btnDoneStocktake.classList.remove("hidden");
+    return;
+  }
+
+  // In-progress screen
+  if(controlsRow) controlsRow.style.display = "";
+  if(btnAbortStocktake) btnAbortStocktake.classList.remove("hidden");
+  if(btnDoneStocktake) btnDoneStocktake.classList.add("hidden");
+
+  if(locationEl) locationEl.textContent = curLoc().name;
+  if(sectionEl) sectionEl.textContent =
+    `${curSec().name} (${secIdx + 1}/${curLoc().sections.length})`;
+
+  if(itemNameEl) itemNameEl.textContent = curItem().name;
+  if(itemNoteEl) itemNoteEl.textContent = curItem().note || "";
+}
+
+
+/* ============================================================
+   Stocktake Setup + Priority-based Traversal
+   ============================================================ */
+
+function buildStocktakeList(maxPriority){
+  const list = [];
+  DATA.locations.forEach((loc, li) => {
+    loc.sections.forEach((sec, si) => {
+      sec.items.forEach((it, ii) => {
+        const p = parseInt(it.priority, 10);
+        if(Number.isFinite(p) && p <= maxPriority){
+          list.push({ locIdx: li, secIdx: si, itemIdx: ii });
+        }
+      });
+    });
+  });
+  return list;
+}
+
+function setStocktakeChoice(maxP){
+  stocktakeMaxPriority = maxP;
+
+  // Visual selection
+  [choiceP1, choiceP2, choiceP3].forEach(el => el && el.classList.remove("active"));
+  const chosen = maxP === 1 ? choiceP1 : (maxP === 2 ? choiceP2 : choiceP3);
+  if(chosen) chosen.classList.add("active");
+
+  if(toastSetupEl){
+    const label = maxP === 1 ? "Fast" : (maxP === 2 ? "Regular" : "Full");
+    toastSetupEl.textContent = `${label} stocktake selected`;
+  }
+}
+
+function startStocktake(){
+  stocktakeStarted = true;
+  updateStocktakeControls();
+  stocktakeList = buildStocktakeList(stocktakeMaxPriority);
+  stocktakePos = 0;
+  stocktakeDone = false;
+  stocktakeStarted = true;
+
+  if(!stocktakeList.length){
+    stocktakeDone = true;
+    renderStocktake();
+    return;
+  }
+
+  const p = stocktakeList[0];
+  locIdx = p.locIdx; secIdx = p.secIdx; itemIdx = p.itemIdx;
+  renderStocktake();
+}
+
+function resetStocktakeToSetup(){
+  stocktakeStarted = false;
+  stocktakeDone = false;
+  stocktakeList = [];
+  stocktakePos = 0;
+
+  updateStocktakeControls();
+  renderStocktake();
+}
+
+function abortStocktake(){
+  lastSpokenText = null;
+  window.speechSynthesis.cancel();
+  // A calm, explicit exit: no side effects beyond ending the task
+  resetStocktakeToSetup();
+  showToast("Aborted");
+}
+
+function finishStocktake(){
+  // Called from the "Done" button on the completion screen
+  resetStocktakeToSetup();
+}
+
+
+
+function advance(){
+  if(!stocktakeStarted){
+    return;
+  }
+  stocktakePos++;
+  if(stocktakePos >= stocktakeList.length){
+    stocktakeDone = true;
+    renderStocktake();
+    return;
+  }
+  const p = stocktakeList[stocktakePos];
+  locIdx = p.locIdx; secIdx = p.secIdx; itemIdx = p.itemIdx;
+  renderStocktake();
+}
+
+function prevItem(){
+  if(!stocktakeStarted){
+    return;
+  }
+  if(stocktakePos > 0){
+    stocktakePos--;
+    const p = stocktakeList[stocktakePos];
+    locIdx = p.locIdx; secIdx = p.secIdx; itemIdx = p.itemIdx;
+    stocktakeDone = false;
+  }
+  renderStocktake();
+}
+
+
+function addItem(){
+  const it = curItem();
+  const label = it.note ? `${it.name} — ${it.note}` : it.name;
+
+  shoppingList.unshift({ id: makeId(), text: label, checked: false });
+  saveShoppingList();
+  showToast("Added");
+  advance();
+}
+
+
+/* ============================================================
+   LANDMARK 5B — STOCKTAKE SWIPE GESTURES (robust)
+   ============================================================ */
+
+let swipeStartX = null;
+let swipeStartY = null;
+let swipePointerId = null;
+let swipeCommitted = false;
+
+const SWIPE_THRESHOLD = 50; // px
+
+function forceReleaseStocktakePointer(){
+  try {
+    if (swipePointerId !== null) {
+      stocktakeScreen.releasePointerCapture(swipePointerId);
+    }
+  } catch(e){
+    // Safe no-op: releasePointerCapture can throw if not captured
+  }
+
+  resetStocktakeSwipe();
+}
+
+
+function onStocktakePointerDown(e){
+  if (stocktakeScreen.classList.contains("hidden")) return;
+  if(!stocktakeStarted) return;
+  if(e.pointerType !== "touch") return;
+
+  swipeStartX = e.clientX;
+  swipeStartY = e.clientY;
+  swipePointerId = e.pointerId;
+  swipeCommitted = false;
+
+  // 🔑 Keep receiving events even if the browser wants to scroll/refresh
+if (!stocktakeScreen.classList.contains("hidden")) {
+  stocktakeScreen.setPointerCapture(e.pointerId);
+}
+
+}
+
+function onStocktakePointerMove(e){
+  if (stocktakeScreen.classList.contains("hidden")) return;
+  if(!stocktakeStarted) return;
+  if (swipeStartX === null || swipeStartY === null) return;
+  if (swipeCommitted) return;
+  if (swipePointerId !== e.pointerId) return;
+
+  e.preventDefault();
+
+  const dx = e.clientX - swipeStartX;
+  const dy = e.clientY - swipeStartY;
+
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+
+  if (absX < SWIPE_THRESHOLD && absY < SWIPE_THRESHOLD) return;
+
+  swipeCommitted = true;
+
+  if (absX > absY) {
+    // 🔄 REVERSED DIRECTION
+    if (dx < 0) {
+      advance();   // swipe LEFT → next
+    } else {
+      prevItem();  // swipe RIGHT → previous
+    }
+  } else {
+    if (dy > 0) {
+      addItem();   // swipe DOWN → add
+    }
+  }
+
+  resetStocktakeSwipe();
+}
+
+
+function onStocktakePointerUp(e){
+  if(swipePointerId === e.pointerId){
+    resetStocktakeSwipe();
+  }
+}
+
+function resetStocktakeSwipe(){
+  swipeStartX = null;
+  swipeStartY = null;
+  swipePointerId = null;
+  swipeCommitted = false;
+}
+
+/* ============================================================
+   LANDMARK 6 — MODE SWITCHING (ONE SOURCE OF TRUTH)
+   ------------------------------------------------------------
+   Everything uses `.hidden`. No inline style display.
+   ============================================================ */
+
+function hideAllScreens(){
+  removeStocktakeGestures();
+  stocktakeScreen.classList.add("hidden");
+  inventoryOverview.classList.add("hidden");
+  inventoryScreen.classList.add("hidden");
+  shoppingListScreen.classList.add("hidden");
+}
+
+
+function setActiveTab(tabName){
+  // tabName: "shopping" | "stocktake" | "inventory"
+  [tabShopping, tabStocktake, tabInventory].forEach(btn => btn && btn.classList.remove("active"));
+  if(tabName === "shopping"  && tabShopping)  tabShopping.classList.add("active");
+  if(tabName === "stocktake" && tabStocktake) tabStocktake.classList.add("active");
+  if(tabName === "inventory" && tabInventory) tabInventory.classList.add("active");
+}
+
+function removeStocktakeGestures(){
+  forceReleaseStocktakePointer();
+
+  stocktakeScreen.removeEventListener("pointerdown", onStocktakePointerDown);
+  stocktakeScreen.removeEventListener("pointermove", onStocktakePointerMove);
+  stocktakeScreen.removeEventListener("pointerup", onStocktakePointerUp);
+  stocktakeScreen.removeEventListener("pointercancel", onStocktakePointerUp);
+}
+
+
+
+function showStocktake(){
+  hideAllScreens();
+  setActiveTab("stocktake");
+  stocktakeScreen.classList.remove("hidden");
+  btnOpenInventoryEditor.classList.add("hidden");
+
+  // Stocktake is a task. If it's underway (or complete), keep it exactly as-is.
+  // Only show setup when no stocktake is currently active.
+  if(!stocktakeStarted){
+    setStocktakeChoice(stocktakeMaxPriority);
+    updateStocktakeControls();
+  }
+
+  stocktakeScreen.addEventListener("pointerdown", onStocktakePointerDown);
+  stocktakeScreen.addEventListener("pointermove", onStocktakePointerMove, { passive:false });
+  stocktakeScreen.addEventListener("pointerup", onStocktakePointerUp);
+  stocktakeScreen.addEventListener("pointercancel", onStocktakePointerUp);
+
+  renderStocktake();
+}
+
+
+
+function showInventory(){
+  hideAllScreens();
+  setActiveTab("inventory");  
+  removeStocktakeGestures();
+  inventoryOverview.classList.remove("hidden");
+  btnOpenInventoryEditor.classList.add("hidden");
+// Keep list fresh every time you enter
+  renderInventoryOverview();
+  updateExpandCollapseButtons();
+}
+
+
+function showShoppingList(){
+  setActiveTab("shopping");  
+  hideAllScreens();
+  shoppingListScreen.classList.remove("hidden");
+  btnOpenInventoryEditor.classList.add("hidden");
+
+  renderShoppingListViews();
+}
+
+
+function openInventoryEditor(){
+  inventoryScreen.classList.remove("hidden");
+  btnOpenInventoryEditor.classList.add("hidden");
+  initInventoryEditor();
+}
+
+function closeInventoryEditor(){
+  inventoryScreen.classList.add("hidden");
+  // Return to the Inventory tab surface
+  btnOpenInventoryEditor.classList.remove("hidden");
+// IMPORTANT: refresh list immediately after edits
+  renderInventoryOverview();
+  updateExpandCollapseButtons();
+}
+
+/* ============================================================
+   MODALS — EDITING SURFACES
+   ------------------------------------------------------------
+   Editing modals are isolated UI surfaces that:
+   - hold temporary state
+   - never mutate inventory implicitly
+   - apply changes only via explicit Save actions
+
+   Each modal follows the same internal structure:
+   1) DOM references
+   2) State
+   3) UI actions (open / close / populate)
+   4) Core behaviour (save / navigation)
+   5) Lifecycle wiring (initXModal)
+   ============================================================ */
+
+
+/* ============================================================
+   ITEM MODAL — ADD / EDIT INVENTORY ITEM
+   ============================================================ */
+
+
+/* -----------------------------
+   1) DOM REFERENCES
+   ----------------------------- */
+
+const itemModal          = document.getElementById("itemModal");
+const itemModalTitle     = document.getElementById("itemModalTitle");
+const modalItemName      = document.getElementById("modalItemName");
+const modalItemNote      = document.getElementById("modalItemNote");
+const modalItemPriority  = document.getElementById("modalItemPriority");
+const modalItemLocation  = document.getElementById("modalItemLocation");
+const modalItemSection   = document.getElementById("modalItemSection");
+const btnModalSave       = document.getElementById("btnModalSave");
+const btnModalCancel     = document.getElementById("btnModalCancel");
+const btnPrevItem        = document.getElementById("btnPrevItem");
+const btnNextItem        = document.getElementById("btnNextItem");
+const btnModalDelete     = document.getElementById("btnModalDelete");
+
+
+/* -----------------------------
+   2) STATE
+   -----------------------------
+   Modal-local state only.
+   Inventory truth is mutated explicitly on Save.
+   ----------------------------- */
+
+let modalMode = "add";            // "add" | "edit"
+let modalItemRef = null;          // reference to inventory item
+let modalItemSourceLocIdx = null; // source location (edit mode)
+let modalItemSourceSecIdx = null; // source section (edit mode)
+
+
+/* -----------------------------
+   3) UI VISIBILITY & SETUP
+   ----------------------------- */
+
+function openItemModal(){
+  // Prev / Next buttons only apply in edit mode
+  if(btnPrevItem && btnNextItem){
+    if(modalMode === "add"){
+      btnPrevItem.disabled = true;
+      btnNextItem.disabled = true;
+    } else {
+      const loc = DATA.locations[invLocIdx];
+      const sec = loc?.sections?.[invSecIdx];
+      const items = sec?.items || [];
+      btnPrevItem.disabled = invItemIdx <= 0;
+      btnNextItem.disabled = invItemIdx >= items.length - 1;
+    }
+  }
+
+  itemModal.classList.remove("hidden");
+}
+
+function closeItemModal(){
+  itemModal.classList.add("hidden");
+
+  // Clear edit-only state
+  modalItemRef = null;
+  modalItemSourceLocIdx = null;
+  modalItemSourceSecIdx = null;
+}
+
+
+/* -----------------------------
+   4) DROPDOWN POPULATION HELPERS
+   ----------------------------- */
+
+function populateModalLocationAndSection(defaultLocIdx, defaultSecIdx){
+  modalItemLocation.innerHTML = "";
+
+  DATA.locations.forEach((loc, i) => {
+    modalItemLocation.add(new Option(loc.name, i));
+  });
+
+  modalItemLocation.value = defaultLocIdx;
+  populateModalSections(defaultSecIdx);
+}
+
+function populateModalSections(defaultSecIdx){
+  modalItemSection.innerHTML = "";
+
+  const li = +modalItemLocation.value;
+  const secs = DATA.locations[li].sections;
+
+  secs.forEach((s, i) =>
+    modalItemSection.add(new Option(s.name, i))
+  );
+
+  modalItemSection.value =
+    Math.min(defaultSecIdx, secs.length - 1);
+}
+
+
+/* -----------------------------
+   5) ENTRY POINTS
+   ----------------------------- */
+
+function generateItemId(){
+  return `item-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2,7)}`;
+}
+
+function openAddItemModal(){
+  modalMode = "add";
+  itemModalTitle.textContent = "Add Item";
+
+  modalItemName.value = "";
+  modalItemNote.value = "";
+  setModalPriorityValue(1);
+
+  populateModalLocationAndSection(invLocIdx, invSecIdx);
+  btnModalDelete.classList.add("hidden");
+
+  openItemModal();
+}
+
+function openEditItemModal(item, sourceLocIdx, sourceSecIdx){
+  modalMode = "edit";
+  modalItemRef = item;
+  modalItemSourceLocIdx = sourceLocIdx;
+  modalItemSourceSecIdx = sourceSecIdx;
+
+  // Sync inventory cursor so Prev / Next works
+  invLocIdx = sourceLocIdx;
+  invSecIdx = sourceSecIdx;
+
+  const items =
+    DATA.locations[invLocIdx].sections[invSecIdx].items;
+  invItemIdx = Math.max(0, items.indexOf(item));
+
+  itemModalTitle.textContent = "Edit Item";
+  modalItemName.value = item.name || "";
+  modalItemNote.value = item.note || "";
+  setModalPriorityValue(item.priority ?? 1);
+
+  populateModalLocationAndSection(sourceLocIdx, sourceSecIdx);
+  btnModalDelete.classList.remove("hidden");
+
+  openItemModal();
+}
+
+
+/* -----------------------------
+   6) PREV / NEXT NAVIGATION
+   -----------------------------
+   - Locked to current location + section
+   - Discards unsaved edits intentionally
+   ----------------------------- */
+
+function refreshItemModalForInvCursor(){
+  const items =
+    DATA.locations[invLocIdx].sections[invSecIdx].items;
+  if(!items || !items.length) return;
+
+  invItemIdx = Math.max(0, Math.min(invItemIdx, items.length - 1));
+
+  modalMode = "edit";
+  modalItemRef = items[invItemIdx];
+  modalItemSourceLocIdx = invLocIdx;
+  modalItemSourceSecIdx = invSecIdx;
+
+  itemModalTitle.textContent = "Edit Item";
+  modalItemName.value = modalItemRef.name || "";
+  modalItemNote.value = modalItemRef.note || "";
+  setModalPriorityValue(modalItemRef.priority ?? 1);
+
+  populateModalLocationAndSection(invLocIdx, invSecIdx);
+  btnModalDelete.classList.remove("hidden");
+
+  if(btnPrevItem) btnPrevItem.disabled = invItemIdx <= 0;
+  if(btnNextItem) btnNextItem.disabled = invItemIdx >= items.length - 1;
+}
+
+function navigateInvItem(delta){
+  const items =
+    DATA.locations[invLocIdx].sections[invSecIdx].items;
+  if(!items || !items.length) return;
+
+  const nextIdx = invItemIdx + delta;
+  if(nextIdx < 0 || nextIdx > items.length - 1) return;
+
+  invItemIdx = nextIdx;
+  refreshItemModalForInvCursor();
+  openItemModal();
+}
+
+
+/* -----------------------------
+   7) SAVE / PERSISTENCE
+   ----------------------------- */
+
+function handleItemModalSave(){
+  const name = modalItemName.value.trim();
+  if(!name) return alert("Item name is required.");
+
+  const note = modalItemNote.value.trim();
+  const priority = getModalPriorityValue();
+
+  const targetLocIdx = +modalItemLocation.value;
+  const targetSecIdx = +modalItemSection.value;
+
+  if(modalMode === "add"){
+    const newItem = { id: generateItemId(), name, note, priority };
+
+    DATA.locations[targetLocIdx]
+      .sections[targetSecIdx]
+      .items.push(newItem);
+
+    invLocIdx = targetLocIdx;
+    invSecIdx = targetSecIdx;
+    invItemIdx =
+      DATA.locations[targetLocIdx].sections[targetSecIdx].items.length - 1;
+  }
+  else {
+    modalItemRef.name = name;
+    modalItemRef.note = note;
+    modalItemRef.priority = priority;
+
+    if(
+      modalItemSourceLocIdx !== targetLocIdx ||
+      modalItemSourceSecIdx !== targetSecIdx
+    ){
+      const sourceSec =
+        DATA.locations[modalItemSourceLocIdx].sections[modalItemSourceSecIdx];
+      const targetSec =
+        DATA.locations[targetLocIdx].sections[targetSecIdx];
+
+      if(sourceSec.items.length === 1){
+        alert("A section must contain at least one item.");
+        return;
+      }
+
+      const idx = sourceSec.items.indexOf(modalItemRef);
+      if(idx !== -1){
+        sourceSec.items.splice(idx, 1);
+        targetSec.items.push(modalItemRef);
+      }
+
+      invLocIdx = targetLocIdx;
+      invSecIdx = targetSecIdx;
+      invItemIdx = targetSec.items.length - 1;
+    }
+  }
+
+  saveInventory();
+  initInventoryEditor();
+  renderInventoryOverview();
+  closeItemModal();
+}
+
+/* -----------------------------
+   ITEM MODAL DELETE ACTIONS
+   ----------------------------- */
+
+
+  if(btnModalDelete){
+    btnModalDelete.onclick = () => {
+      if(modalMode !== "edit") return;
+
+      const item = modalItemRef;
+      const sourceLocIdx = modalItemSourceLocIdx;
+      const sourceSecIdx = modalItemSourceSecIdx;
+
+      const sourceLoc = DATA.locations[sourceLocIdx];
+      const sourceSec = sourceLoc && sourceLoc.sections ? sourceLoc.sections[sourceSecIdx] : null;
+      if(!sourceSec) return closeItemModal();
+
+      if(sourceSec.items.length === 1){
+        alert("A section must contain at least one item.");
+        return;
+      }
+
+      if(confirm("Delete this item?")){
+        const idx = sourceSec.items.indexOf(item);
+        if(idx !== -1) sourceSec.items.splice(idx, 1);
+
+        saveInventory();
+        initInventoryEditor();
+        renderInventoryOverview();
+        closeItemModal();
+      }
+    };
+  }
+
+
+/* -----------------------------
+   8) LIFECYCLE OWNER
+   -----------------------------
+   Wires item modal events ONCE.
+   Called exactly once from initApp().
+   ----------------------------- */
+
+function initItemModal(){
+  if(!itemModal || !btnModalCancel || !btnModalSave){
+    console.warn("initItemModal: missing core modal elements");
+    return;
+  }
+
+  btnModalCancel.onclick = closeItemModal;
+
+  itemModal.addEventListener("click", (e) => {
+    if(e.target === itemModal) closeItemModal();
+  });
+
+  if(modalItemLocation){
+    modalItemLocation.onchange = () => populateModalSections(0);
+  }
+
+  if(btnPrevItem && btnNextItem){
+    btnPrevItem.onclick = () => navigateInvItem(-1);
+    btnNextItem.onclick = () => navigateInvItem(1);
+  }
+
+  btnModalSave.onclick = handleItemModalSave;
+}
+
+
+/* ============================================================
+   SECTION MODAL — RENAME / RELOCATE SECTION
+   ============================================================ */
+
+
+/* -----------------------------
+   1) DOM REFERENCES
+   ----------------------------- */
+
+const sectionModal           = document.getElementById("sectionModal");
+const modalSectionName       = document.getElementById("modalSectionName");
+const modalSectionLocation   = document.getElementById("modalSectionLocation");
+const btnSectionSave         = document.getElementById("btnSectionSave");
+const btnSectionCancel       = document.getElementById("btnSectionCancel");
+const btnSectionDelete       = document.getElementById("btnSectionDelete");
+
+
+/* -----------------------------
+   2) STATE
+   ----------------------------- */
+
+let sectionModalRef = null;    // section object
+let sectionModalLocIdx = null; // source location index
+
+
+/* -----------------------------
+   3) UI ACTIONS
+   ----------------------------- */
+
+function openSectionModal(){
+  sectionModal.classList.remove("hidden");
+}
+
+function closeSectionModal(){
+  sectionModal.classList.add("hidden");
+  sectionModalRef = null;
+  sectionModalLocIdx = null;
+}
+
+function populateSectionModal(section, locIndex){
+  sectionModalRef = section;
+  sectionModalLocIdx = locIndex;
+
+  modalSectionName.value = section.name;
+
+  modalSectionLocation.innerHTML = "";
+  DATA.locations.forEach((loc, i) => {
+    modalSectionLocation.add(new Option(loc.name, i));
+  });
+
+  modalSectionLocation.value = locIndex;
+}
+/* -----------------------------
+   SECTION MODAL DELETE ACTIONS
+   ----------------------------- */
+
+  if(btnSectionDelete){
+    btnSectionDelete.onclick = () => {
+      const section = sectionModalRef;
+      const sourceLocIdx = sectionModalLocIdx;
+      const sourceLoc = DATA.locations[sourceLocIdx];
+      if(!sourceLoc) return closeSectionModal();
+
+      if(sourceLoc.sections.length === 1){
+        alert("A location must contain at least one section.");
+        return;
+      }
+
+      if(confirm("Delete this section (and all its items)?")){
+        const idx = sourceLoc.sections.indexOf(section);
+        if(idx !== -1) sourceLoc.sections.splice(idx, 1);
+
+        saveInventory();
+        initInventoryEditor();
+        renderInventoryOverview();
+        closeSectionModal();
+      }
+    };
+  }
+
+function initSectionModal(){
+  // ----- Section modal events -----
+  btnSectionCancel.onclick = closeSectionModal;
+  sectionModal.addEventListener("click", (e) => {
+    if(e.target === sectionModal) closeSectionModal();
+  });
+
+  btnSectionSave.onclick = () => {
+    const newName = modalSectionName.value.trim();
+    if(!newName) return alert("Section name is required.");
+
+    const targetLocIdx = +modalSectionLocation.value;
+    const sourceLocIdx = sectionModalLocIdx;
+    const section = sectionModalRef;
+
+    // Rename
+    section.name = newName;
+
+    // Relocate if needed
+    if(targetLocIdx !== sourceLocIdx){
+      const sourceLoc = DATA.locations[sourceLocIdx];
+      const targetLoc = DATA.locations[targetLocIdx];
+
+      // Guard: don't allow leaving a location with 0 sections
+      if(sourceLoc.sections.length === 1){
+        alert("A location must contain at least one section.");
+        return;
+      }
+
+      const idx = sourceLoc.sections.indexOf(section);
+      if(idx !== -1){
+        sourceLoc.sections.splice(idx, 1);
+        targetLoc.sections.push(section);
+      }
+    }
+
+    saveInventory();
+    initInventoryEditor();
+    renderInventoryOverview();
+    closeSectionModal();
+  };
+}
+
+
+/* ============================================================
+   LOCATION MODAL — RENAME LOCATION
+   ============================================================ */
+
+
+/* -----------------------------
+   1) DOM REFERENCES
+   ----------------------------- */
+
+const locationModal     = document.getElementById("locationModal");
+const modalLocationName = document.getElementById("modalLocationName");
+const btnLocationSave   = document.getElementById("btnLocationSave");
+const btnLocationCancel = document.getElementById("btnLocationCancel");
+const btnLocationDelete = document.getElementById("btnLocationDelete");
+
+
+/* -----------------------------
+   2) STATE
+   ----------------------------- */
+
+let locationModalRef = null; // location object
+let locationModalIdx = null; // index
+
+
+/* -----------------------------
+   3) UI ACTIONS
+   ----------------------------- */
+
+function openLocationModal(){
+  locationModal.classList.remove("hidden");
+}
+
+function closeLocationModal(){
+  locationModal.classList.add("hidden");
+  locationModalRef = null;
+  locationModalIdx = null;
+}
+
+function populateLocationModal(locationObj, index){
+  locationModalRef = locationObj;
+  locationModalIdx = index;
+  modalLocationName.value = locationObj.name;
+}
+
+/* -----------------------------
+   LOCATION MODAL DELETE ACTIONS
+   ----------------------------- */
+
+  if(btnLocationDelete){
+    btnLocationDelete.onclick = () => {
+      const loc = locationModalRef;
+      if(DATA.locations.length === 1){
+        alert("You must keep at least one location.");
+        return;
+      }
+
+      if(confirm("Delete this location (and all its sections/items)?")){
+        const idx = DATA.locations.indexOf(loc);
+        if(idx !== -1) DATA.locations.splice(idx, 1);
+
+        saveInventory();
+        initInventoryEditor();
+        renderInventoryOverview();
+        closeLocationModal();
+      }
+    };
+  }
+
+  // ----- Location modal events -----
+function initLocationModal(){
+  btnLocationCancel.onclick = closeLocationModal;
+  locationModal.addEventListener("click", (e) => {
+    if(e.target === locationModal) closeLocationModal();
+  });
+
+  btnLocationSave.onclick = () => {
+    const newName = modalLocationName.value.trim();
+    if(!newName) return alert("Location name is required.");
+
+    locationModalRef.name = newName;
+
+    saveInventory();
+    initInventoryEditor();
+    renderInventoryOverview();
+    closeLocationModal();
+  };
+}
+
+
+/* ============================================================
+   INVENTORY — TRUTH LAYER
+   ------------------------------------------------------------
+   - Authoritative description of what exists
+   - Hierarchical (Location → Section → Item)
+   - No checkboxes, no task state
+   ============================================================ */
+
+
+/* ============================================================
+   LANDMARK 7 — INVENTORY LIST (COLLAPSE + LONG PRESS + REORDER)
+   ============================================================ */
+
+/* -----------------------------
+   7A) Reorder mode state
+   ----------------------------- */
+
+let reorderMode = false;
+
+/* ============================================================
+   LANDMARK 7C — REORDER MODE (DRAG STATE)
+   ------------------------------------------------------------
+   Reorder mode works by:
+   - rendering "grab handles" (≡) next to rows
+   - starting a drag ONLY when the handle is used
+   - swapping *in DATA* and *in the DOM* as you cross neighbours
+   - saving + rerendering cleanly on pointerup
+   ============================================================ */
+
+// ----- ITEM DRAG STATE (items reorder *within one section*) -----
+let draggedItemEl = null;          // the actual .inv-item element being dragged
+let draggedItemIndex = null;       // index within its section.items array (optional but handy)
+let dragSourceLocIdx = null;       // which location this item came from
+let dragSourceSecIdx = null;       // which section this item came from
+
+// ----- SECTION DRAG STATE (sections reorder *within one location*) -----
+let draggedSectionBlockEl = null;  // the .inv-sectionBlock being dragged (header + its items)
+let dragSourceLocIdxForSection = null; // which location this section belongs to
+
+// ----- LOCATION DRAG STATE (locations reorder in the top-level list) -----
+let draggedLocationBlockEl = null; // the .inv-locationBlock being dragged (location row + all its sections)
+/* -----------------------------
+   7B) Expansion helpers
+   ----------------------------- */
+
+function getExpansionDepth(){
+  // 0: no locations expanded
+  // 1: locations expanded but not all sections expanded
+  // 2: locations and all sections expanded
+  if(expandedLocations.size === 0) return 0;
+
+  const totalSections = DATA.locations.reduce(
+    (sum, loc) => sum + loc.sections.length, 0
+  );
+
+  if(expandedSections.size < totalSections) return 1;
+  return 2;
+}
+
+function updateExpandCollapseButtons(){
+  const depth = getExpansionDepth();
+
+  // Expand
+  if(depth === 0){
+    btnExpand.textContent = "Expand locations";
+    btnExpand.disabled = false;
+  } else if(depth === 1){
+    btnExpand.textContent = "Expand sections";
+    btnExpand.disabled = false;
+  } else {
+    btnExpand.textContent = "Expand";
+    btnExpand.disabled = true;
+  }
+
+  // Collapse
+  if(depth === 2){
+    btnCollapse.textContent = "Collapse sections";
+    btnCollapse.disabled = false;
+  } else if(depth === 1){
+    btnCollapse.textContent = "Collapse locations";
+    btnCollapse.disabled = false;
+  } else {
+    btnCollapse.textContent = "Collapse";
+    btnCollapse.disabled = true;
+  }
+}
+
+function expandInventory(){
+  const depth = getExpansionDepth();
+
+  // Expand locations
+  if(depth === 0){
+    expandedLocations.clear();
+    DATA.locations.forEach((_, i) => expandedLocations.add(String(i)));
+  }
+  // Expand sections
+  else if(depth === 1){
+    expandedSections.clear();
+    DATA.locations.forEach((loc, li) => {
+      loc.sections.forEach((_, si) => expandedSections.add(`${li}-${si}`));
+    });
+  }
+
+  renderInventoryOverview();
+  updateExpandCollapseButtons();
+}
+
+function collapseInventory(){
+  const depth = getExpansionDepth();
+
+  // Collapse sections
+  if(depth === 2){
+    expandedSections.clear();
+  }
+  // Collapse locations
+  else if(depth === 1){
+    expandedLocations.clear();
+  }
+
+  renderInventoryOverview();
+  updateExpandCollapseButtons();
+}
+
+/* -----------------------------
+   7C) Drag move handler
+   ----------------------------- */
+
+document.addEventListener("pointermove", (e) => {
+
+  if (!reorderMode) return;
+
+  // If ANY drag is active, prevent the browser from interpreting this as scroll.
+  // (This is the key to making drag work on mobile.)
+  if (draggedItemEl || draggedSectionBlockEl || draggedLocationBlockEl) {
+    e.preventDefault();
+  }
+
+  if (draggedItemEl) {
+    handleItemDragMove(e.clientY);
+  }
+
+  if (draggedSectionBlockEl) {
+    handleSectionDragMove(e.clientY);
+  }
+
+  if (draggedLocationBlockEl) {
+    handleLocationDragMove(e.clientY);
+  }
+
+}, { passive: false });
+
+
+// When pointer ends anywhere: stop any active drag cleanly
+document.addEventListener("pointerup", () => {
+
+  // --- End item drag ---
+  if(draggedItemEl){
+    draggedItemEl.classList.remove("dragging");
+    draggedItemEl = null;
+    dragSourceLocIdx = null;
+    dragSourceSecIdx = null;
+    saveInventory();
+    renderInventoryOverview();
+    return;
+  }
+
+  // --- End section drag ---
+  if(draggedSectionBlockEl){
+    draggedSectionBlockEl.classList.remove("dragging");
+    draggedSectionBlockEl = null;
+    dragSourceLocIdxForSection = null;
+    saveInventory();
+    renderInventoryOverview();
+    return;
+  }
+
+  // --- End location drag ---
+  if(draggedLocationBlockEl){
+    draggedLocationBlockEl.classList.remove("dragging");
+    draggedLocationBlockEl = null;
+    saveInventory();
+    renderInventoryOverview();
+    return;
+  }
+});
+
+/* -----------------------------
+   7D) Item reorder (DOM + DATA)
+   ----------------------------- */
+
+function handleItemDragMove(pointerY){
+  if(dragSourceLocIdx === null || dragSourceSecIdx === null) return;
+
+  const container = inventoryList.querySelector(
+    `.inv-sectionBlock[data-loc-idx="${dragSourceLocIdx}"][data-sec-idx="${dragSourceSecIdx}"] .inv-items`
+  );
+  if(!container) return;
+
+  const itemEls = Array.from(container.querySelectorAll(".inv-item"));
+  const fromIndex = itemEls.indexOf(draggedItemEl);
+  if(fromIndex === -1) return;
+
+  for(let i=0; i<itemEls.length; i++){
+    if(i === fromIndex) continue;
+
+    const other = itemEls[i];
+    const rect = other.getBoundingClientRect();
+    const midpoint = rect.top + rect.height/2;
+
+    const movingDown = pointerY > midpoint && i > fromIndex;
+    const movingUp   = pointerY < midpoint && i < fromIndex;
+
+    if(movingDown || movingUp){
+      swapItems(fromIndex, i, container);
+      break;
+    }
+  }
+}
+
+function swapItems(fromIndex, toIndex, containerEl){
+  const section = DATA.locations[dragSourceLocIdx].sections[dragSourceSecIdx];
+  const arr = section.items;
+
+  // DATA swap
+  [arr[fromIndex], arr[toIndex]] = [arr[toIndex], arr[fromIndex]];
+
+  // DOM swap (keeps drag "smooth")
+  const domItems = Array.from(containerEl.querySelectorAll(".inv-item"));
+  const a = domItems[fromIndex];
+  const b = domItems[toIndex];
+  if(!a || !b) return;
+
+  const aNext = a.nextSibling;
+  const bNext = b.nextSibling;
+
+  if(aNext === b){
+    containerEl.insertBefore(b, a);
+  } else if(bNext === a){
+    containerEl.insertBefore(a, b);
+  } else {
+    containerEl.insertBefore(a, bNext);
+    containerEl.insertBefore(b, aNext);
+  }
+}
+
+/* -----------------------------
+   7E) Section reorder (within a location)
+   ----------------------------- */
+
+function handleSectionDragMove(pointerY){
+  if(dragSourceLocIdxForSection === null) return;
+
+  const blocks = Array.from(
+    inventoryList.querySelectorAll(
+      `.inv-sectionBlock[data-loc-idx="${dragSourceLocIdxForSection}"]`
+    )
+  );
+
+  const fromIndex = blocks.indexOf(draggedSectionBlockEl);
+  if(fromIndex === -1) return;
+
+  for(let i=0; i<blocks.length; i++){
+    if(i === fromIndex) continue;
+
+    const other = blocks[i].querySelector(".inv-section");
+    if(!other) continue;
+
+    const rect = other.getBoundingClientRect();
+    const midpoint = rect.top + rect.height/2;
+
+    const movingDown = pointerY > midpoint && i > fromIndex;
+    const movingUp   = pointerY < midpoint && i < fromIndex;
+
+    if(movingDown || movingUp){
+      swapSectionBlocks(fromIndex, i, blocks);
+break;
+    }
+  }
+}
+
+function swapSectionBlocks(fromIndex, toIndex, blocksInThisLocation){
+  // This function is called repeatedly during a drag as the pointer crosses
+  // other section headers. It performs an *in-place* swap in:
+  //   1) DATA (so the order is truly changed)
+  //   2) DOM (so dragging can continue smoothly without a full rerender)
+
+  if(dragSourceLocIdxForSection === null) return;
+
+  const sectionsArr = DATA.locations[dragSourceLocIdxForSection].sections;
+
+  // 1) Swap the sections in DATA
+  [sectionsArr[fromIndex], sectionsArr[toIndex]] =
+    [sectionsArr[toIndex], sectionsArr[fromIndex]];
+
+  // 2) Swap the corresponding DOM blocks (within this location only)
+  //    NOTE: we use the blocks list passed in from handleSectionDragMove()
+  //    so we never accidentally swap blocks from another location.
+  const a = blocksInThisLocation[fromIndex];
+  const b = blocksInThisLocation[toIndex];
+  if(!a || !b) return;
+
+  const parent = a.parentNode; // should be inventoryList
+  const aNext = a.nextSibling;
+  const bNext = b.nextSibling;
+
+  // Adjacent swaps need special handling; non-adjacent swaps need care too.
+  if(aNext === b){
+    parent.insertBefore(b, a);
+  } else if(bNext === a){
+    parent.insertBefore(a, b);
+  } else {
+    parent.insertBefore(a, bNext);
+    parent.insertBefore(b, aNext);
+  }
+
+  // Keep the dragged element visually marked (CSS relies on .dragging)
+  // draggedSectionBlockEl continues to point at the same element object,
+  // so we do not need to update a separate "dragged index" variable.
+}
+
+
+
+
+/* -----------------------------
+   7E2) Location reorder (top-level)
+   ------------------------------------------------------------
+   Locations are reordered by dragging the grab handle on the
+   location row. While dragging, we swap as you cross other
+   location rows (same pattern as items/sections).
+
+   IMPORTANT:
+   - expandedLocations / expandedSections store indices, so when
+     two locations swap, we must swap those keys too.
+   ------------------------------------------------------------ */
+
+function handleLocationDragMove(pointerY){
+
+  const blocks = Array.from(
+    inventoryList.querySelectorAll(".inv-locationBlock")
+  );
+
+  const fromIndex = blocks.indexOf(draggedLocationBlockEl);
+  if(fromIndex === -1) return;
+
+  for(let i = 0; i < blocks.length; i++){
+    if(i === fromIndex) continue;
+
+    const otherHeader = blocks[i].querySelector(".inv-location");
+    if(!otherHeader) continue;
+
+    const rect = otherHeader.getBoundingClientRect();
+    const midpoint = rect.top + rect.height / 2;
+
+    const movingDown = pointerY > midpoint && i > fromIndex;
+    const movingUp   = pointerY < midpoint && i < fromIndex;
+
+    if(movingDown || movingUp){
+      swapLocationBlocks(fromIndex, i, blocks);
+      break;
+    }
+  }
+}
+
+function swapLocationBlocks(fromIndex, toIndex, blocks){
+
+  // 1) Swap in DATA
+  [DATA.locations[fromIndex], DATA.locations[toIndex]] =
+    [DATA.locations[toIndex], DATA.locations[fromIndex]];
+
+  // 2) Swap expansion state so the UI “follows” the moved location
+  swapLocationExpansionState(fromIndex, toIndex);
+
+  // 3) Swap the corresponding DOM blocks
+  const a = blocks[fromIndex];
+  const b = blocks[toIndex];
+  if(!a || !b) return;
+
+  const parent = a.parentNode; // inventoryList
+  const aNext = a.nextSibling;
+  const bNext = b.nextSibling;
+
+  if(aNext === b){
+    parent.insertBefore(b, a);
+  } else if(bNext === a){
+    parent.insertBefore(a, b);
+  } else {
+    parent.insertBefore(a, bNext);
+    parent.insertBefore(b, aNext);
+  }
+}
+
+/* Swap the expansion sets when two location indices are swapped */
+function swapLocationExpansionState(aIdx, bIdx){
+
+  const aKey = String(aIdx);
+  const bKey = String(bIdx);
+
+  // Locations: swap their expanded state
+  const aOpen = expandedLocations.has(aKey);
+  const bOpen = expandedLocations.has(bKey);
+
+  if(aOpen !== bOpen){
+    if(aOpen){
+      expandedLocations.delete(aKey);
+      expandedLocations.add(bKey);
+    } else {
+      expandedLocations.delete(bKey);
+      expandedLocations.add(aKey);
+    }
+  }
+
+  // Sections (keys: "locIdx-secIdx"): move keys between the two loc indices
+  const next = [];
+
+  expandedSections.forEach((key) => {
+    const [locStr, secStr] = key.split("-");
+    const li = Number(locStr);
+
+    if(li === aIdx){
+      next.push(`${bIdx}-${secStr}`);
+    } else if(li === bIdx){
+      next.push(`${aIdx}-${secStr}`);
+    } else {
+      next.push(key);
+    }
+  });
+
+  expandedSections.clear();
+  next.forEach(k => expandedSections.add(k));
+}
+
+
+/* -----------------------------
+   7F) Render inventory overview list
+   ----------------------------- */
+
+/* ============================================================
+   INVENTORY OVERVIEW RENDERER
+   ------------------------------------------------------------
+   Responsibilities:
+   - Render locations → sections → items
+   - Handle expand / collapse state
+   - Wire reorder mode (items + sections)
+   - Wire long-press edit modals
+   ============================================================ */
+
+
+function renderInventoryOverview(){
+
+  /* ==========================================================
+     LANDMARK 7D — INVENTORY LIST RENDER
+     ----------------------------------------------------------
+     Builds the inventory overview list (locations → sections → items)
+     with:
+       - per-location + per-section expand/collapse
+       - long-press editing (disabled in reorder mode)
+       - reorder-mode grab handles (≡) for locations + sections + items
+
+     DOM STRUCTURE (important for drag logic):
+       .inv-locationBlock            (wraps one whole location)
+         .inv-location               (location header row)
+         .inv-sectionBlock           (wraps one section)
+           .inv-section              (section header row)
+           .inv-items                (container for items)
+             .inv-item               (item row)
+     ========================================================== */
+
+  inventoryList.innerHTML = "";
+
+  DATA.locations.forEach((loc, locIdx) => {
+
+    const locKey = String(locIdx);
+    const locExpanded = expandedLocations.has(locKey);
+
+    /* ========================================================
+       LOCATION BLOCK (header + everything inside this location)
+       ======================================================== */
+
+    const locationBlock = document.createElement("div");
+    locationBlock.className = "inv-locationBlock";
+    locationBlock.dataset.locIdx = String(locIdx);
+
+    /* -----------------------------
+       LOCATION HEADER ROW
+       ----------------------------- */
+    const locEl = document.createElement("div");
+    locEl.className = "inv-location";
+    locEl.innerHTML = `
+      <span class="inv-label">${escapeHtml(loc.name)}</span>
+      <span class="grab-handle" aria-hidden="true">≡</span>
+    `;
+
+    const locHandle = locEl.querySelector(".grab-handle");
+
+    // Tap to expand/collapse (ignore in reorder mode)
+    locEl.onclick = () => {
+      if(reorderMode) return;
+
+      if(locExpanded) expandedLocations.delete(locKey);
+      else expandedLocations.add(locKey);
+
+      renderInventoryOverview();
+      updateExpandCollapseButtons();
+    };
+
+    // Long press to edit location (ignore in reorder mode)
+    wireLongPress(locEl, () => {
+      if(reorderMode) return;
+      populateLocationModal(loc, locIdx);
+      openLocationModal();
+    });
+
+    // Drag start (location) — ONLY the handle, ONLY in reorder mode
+    locHandle.onpointerdown = (e) => {
+      if(!reorderMode) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      locHandle.setPointerCapture(e.pointerId);
+
+      draggedLocationBlockEl = locationBlock;
+      locationBlock.classList.add("dragging");
+    };
+
+    // Let the global pointerup finish the drag (we still release capture here)
+    locHandle.onpointerup = (e) => {
+      try { locHandle.releasePointerCapture(e.pointerId); } catch {}
+    };
+
+    locationBlock.appendChild(locEl);
+    inventoryList.appendChild(locationBlock);
+
+    // If location is collapsed, we're done.
+    if(!locExpanded) return;
+
+    /* ========================================================
+       SECTIONS (inside this location)
+       ======================================================== */
+
+    loc.sections.forEach((sec, secIdx) => {
+
+      const secKey = `${locIdx}-${secIdx}`;
+      const secExpanded = expandedSections.has(secKey);
+
+      // Section block wrapper (dragging moves this whole block)
+      const sectionBlock = document.createElement("div");
+      sectionBlock.className = "inv-sectionBlock";
+      sectionBlock.dataset.locIdx = String(locIdx);
+      sectionBlock.dataset.secIdx = String(secIdx);
+
+      /* ----- Section header row ----- */
+      const secEl = document.createElement("div");
+      secEl.className = "inv-section";
+      secEl.innerHTML = `
+        <span class="inv-label">${escapeHtml(sec.name)}</span>
+        <span class="grab-handle" aria-hidden="true">≡</span>
+      `;
+
+      const sectionHandle = secEl.querySelector(".grab-handle");
+
+      // Tap to expand/collapse (ignore in reorder mode)
+      secEl.onclick = (e) => {
+        if(reorderMode) return;
+        e.stopPropagation();
+
+        if(secExpanded) expandedSections.delete(secKey);
+        else expandedSections.add(secKey);
+
+        renderInventoryOverview();
+        updateExpandCollapseButtons();
+      };
+
+      // Long press to edit section (ignore in reorder mode)
+      wireLongPress(secEl, () => {
+        if(reorderMode) return;
+        populateSectionModal(sec, locIdx);
+        openSectionModal();
+      });
+
+      // Drag start (section) — ONLY the handle, ONLY in reorder mode
+      sectionHandle.onpointerdown = (e) => {
+        if(!reorderMode) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        sectionHandle.setPointerCapture(e.pointerId);
+
+        draggedSectionBlockEl = sectionBlock;
+        dragSourceLocIdxForSection = locIdx;
+
+        sectionBlock.classList.add("dragging");
+      };
+
+      // Let the global pointerup finish the drag (we still release capture here)
+      sectionHandle.onpointerup = (e) => {
+        try { sectionHandle.releasePointerCapture(e.pointerId); } catch {}
+      };
+
+      sectionBlock.appendChild(secEl);
+
+      /* ----- Items container (only if section expanded) ----- */
+      if(secExpanded){
+        const itemsContainer = document.createElement("div");
+        itemsContainer.className = "inv-items";
+
+        sec.items.forEach((item) => {
+
+          const itemEl = document.createElement("div");
+          itemEl.className = "inv-item";
+
+          itemEl.innerHTML = `
+            <span class="inv-label">
+              ${escapeHtml(item.name)}${item.note ? " – " + escapeHtml(item.note) : ""}
+            </span>
+            <span class="grab-handle" aria-hidden="true">≡</span>
+          `;
+
+          const itemHandle = itemEl.querySelector(".grab-handle");
+
+          // Long press to edit item (ignore in reorder mode)
+          wireLongPress(itemEl, () => {
+            if(reorderMode) return;
+            openEditItemModal(item, locIdx, secIdx);
+          });
+
+          // Drag start (item) — ONLY the handle, ONLY in reorder mode
+          itemHandle.onpointerdown = (e) => {
+            if(!reorderMode) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            itemHandle.setPointerCapture(e.pointerId);
+
+            draggedItemEl = itemEl;
+            draggedItemIndex = sec.items.indexOf(item);
+
+            // Capture the “home” section (so we only reorder within it)
+            dragSourceLocIdx = locIdx;
+            dragSourceSecIdx = secIdx;
+
+            itemEl.classList.add("dragging");
+          };
+
+          // Let the global pointerup finish the drag (we still release capture here)
+          itemHandle.onpointerup = (e) => {
+            try { itemHandle.releasePointerCapture(e.pointerId); } catch {}
+          };
+
+          itemsContainer.appendChild(itemEl);
+        });
+
+        sectionBlock.appendChild(itemsContainer);
+      }
+
+      // Append this section block inside the location block
+      locationBlock.appendChild(sectionBlock);
+    });
+  });
+}
+
+
+
+/* ============================================================
+   LANDMARK 8 — MODALS (ITEM / SECTION / LOCATION)
+   ============================================================ */
+
+/* -----------------------------
+   8A) Shared helpers
+   ----------------------------- */
+
+function wireLongPress(el, onLongPress){
+  // pointer events work on desktop + mobile
+  let pressTimer = null;
+
+  el.onpointerdown = (e) => {
+    // ignore secondary buttons
+    if(e.button !== undefined && e.button !== 0) return;
+
+    pressTimer = setTimeout(() => {
+      onLongPress();
+    }, LONG_PRESS_MS);
+  };
+
+  const cancel = () => {
+    if(pressTimer) clearTimeout(pressTimer);
+    pressTimer = null;
+  };
+
+  el.onpointerup = cancel;
+  el.onpointerleave = cancel;
+  el.onpointercancel = cancel;
+  el.onpointermove = cancel; // moving finger should cancel long press
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[m]));
+}
+
+
+/* -----------------------------
+   8B) Item modal (add/edit + relocate)
+   ----------------------------- */
+
+
+
+
+
+
+
+
+/* ============================================================
+   INVENTORY EDITOR — POWER TOOLS
+   ------------------------------------------------------------
+   - Dropdown-based editor for fast structural changes
+   - Separate from the inventory overview tree
+   - Optimised for deliberate edits, not browsing
+   ============================================================ */
+
+/* ============================================================
+   LANDMARK 9 — INVENTORY EDITOR (DROPDOWN EDITOR)
+   ------------------------------------------------------------
+   This is your “power user” panel.
+   It remains separate from the collapsible inventory list.
+   ============================================================ */
+
+/* -----------------------------
+   1) DOM REFERENCES
+   ----------------------------- */
+
+// Inventory editor (dropdown editor)
+const invLocation  = document.getElementById("invLocation");
+const invSection   = document.getElementById("invSection");
+const invItem      = document.getElementById("invItem");
+const editNote     = document.getElementById("editNote");
+const editPriority = document.getElementById("editPriority");
+
+const btnAddItem       = document.getElementById("btnAddItem");
+const btnEditItem      = document.getElementById("btnEditItem");
+const btnDeleteItem    = document.getElementById("btnDeleteItem");
+const btnMoveItemUp    = document.getElementById("btnMoveItemUp");
+const btnMoveItemDown  = document.getElementById("btnMoveItemDown");
+const btnRelocateItem  = document.getElementById("btnRelocateItem");
+
+const btnAddSection       = document.getElementById("btnAddSection");
+const btnDeleteSection    = document.getElementById("btnDeleteSection");
+const btnRenameSection    = document.getElementById("btnRenameSection");
+const btnMoveSectionUp    = document.getElementById("btnMoveSectionUp");
+const btnMoveSectionDown  = document.getElementById("btnMoveSectionDown");
+const btnRelocateSection  = document.getElementById("btnRelocateSection");
+
+const btnAddLocation      = document.getElementById("btnAddLocation");
+const btnDeleteLocation   = document.getElementById("btnDeleteLocation");
+const btnRenameLocation   = document.getElementById("btnRenameLocation");
+const btnMoveLocationUp   = document.getElementById("btnMoveLocationUp");
+const btnMoveLocationDown = document.getElementById("btnMoveLocationDown");
+
+/* -----------------------------
+   2) STATE
+   -----------------------------
+   Editor cursor into inventory.
+   This does NOT imply edits until actions are taken.
+   ----------------------------- */
+
+// Inventory editor indices (dropdown editor)
+let invLocIdx = 0;
+let invSecIdx = 0;
+let invItemIdx = 0;
+
+function initInventoryEditor(){
+  invLocation.innerHTML = "";
+
+  DATA.locations.forEach((l,i)=>{
+    invLocation.add(new Option(l.name, i));
+  });
+
+  invLocIdx = Math.min(invLocIdx, DATA.locations.length - 1);
+  invLocation.value = invLocIdx;
+
+  populateSections();
+}
+
+function populateSections(){
+  invSection.innerHTML = "";
+
+  const location = DATA.locations[invLocIdx];
+  location.sections.forEach((s,i)=> invSection.add(new Option(s.name, i)));
+
+  invSecIdx = Math.min(invSecIdx, location.sections.length - 1);
+  invSection.value = invSecIdx;
+
+  populateItems();
+}
+
+function populateItems(){
+  invItem.innerHTML = "";
+
+  const section = DATA.locations[invLocIdx].sections[invSecIdx];
+  section.items.forEach((it,i)=> invItem.add(new Option(it.name, i)));
+
+  invItemIdx = Math.min(invItemIdx, section.items.length - 1);
+  invItem.value = invItemIdx;
+
+  renderEditorItem();
+}
+
+function renderEditorItem(){
+  const item =
+    DATA.locations[invLocIdx]
+      .sections[invSecIdx]
+      .items[invItemIdx];
+
+  if(!item) return;
+
+  editNote.value = item.note || "";
+  editPriority.value = item.priority ?? 1;
+}
+
+/* ===== Editor: CRUD functions (items/sections/locations) ===== */
+
+function deleteEditorItem(){
+  const section = DATA.locations[invLocIdx].sections[invSecIdx];
+
+  if(section.items.length === 1){
+    alert("A section must contain at least one item.");
+    return;
+  }
+
+  const it = section.items[invItemIdx];
+  if(!confirm(`Delete "${it.name}"?`)) return;
+
+  section.items.splice(invItemIdx, 1);
+  saveInventory();
+
+  invItemIdx = Math.max(0, invItemIdx - 1);
+  populateItems();
+
+  renderInventoryOverview();
+}
+
+function moveItemUp(){
+  if(invItemIdx === 0) return;
+
+  const items = DATA.locations[invLocIdx].sections[invSecIdx].items;
+  [items[invItemIdx - 1], items[invItemIdx]] = [items[invItemIdx], items[invItemIdx - 1]];
+  invItemIdx--;
+
+  saveInventory();
+  populateItems();
+  renderInventoryOverview();
+}
+
+function moveItemDown(){
+  const items = DATA.locations[invLocIdx].sections[invSecIdx].items;
+  if(invItemIdx >= items.length - 1) return;
+
+  [items[invItemIdx + 1], items[invItemIdx]] = [items[invItemIdx], items[invItemIdx + 1]];
+  invItemIdx++;
+
+  saveInventory();
+  populateItems();
+  renderInventoryOverview();
+}
+
+function relocateItem(){
+  const sourceSection = DATA.locations[invLocIdx].sections[invSecIdx];
+
+  if(sourceSection.items.length === 1){
+    alert("A section must contain at least one item.");
+    return;
+  }
+
+  const item = sourceSection.items[invItemIdx];
+
+  // Build destination list
+  let choices = "";
+  DATA.locations.forEach((loc, li) => {
+    loc.sections.forEach((sec, si) => {
+      choices += `${li}.${si}: ${loc.name} → ${sec.name}\n`;
+    });
+  });
+
+  const input = prompt(
+    `Move item "${item.name}" to which section?\n\n${choices}\nEnter as location.section`,
+    `${invLocIdx}.${invSecIdx}`
+  );
+
+  if(input === null) return;
+
+  const [locStr, secStr] = input.split(".");
+  const targetLocIdx = Number(locStr);
+  const targetSecIdx = Number(secStr);
+
+  if(
+    Number.isNaN(targetLocIdx) ||
+    Number.isNaN(targetSecIdx) ||
+    !DATA.locations[targetLocIdx] ||
+    !DATA.locations[targetLocIdx].sections[targetSecIdx]
+  ){
+    alert("Invalid destination.");
+    return;
+  }
+
+  if(targetLocIdx === invLocIdx && targetSecIdx === invSecIdx) return;
+
+  sourceSection.items.splice(invItemIdx, 1);
+
+  const targetSection = DATA.locations[targetLocIdx].sections[targetSecIdx];
+  targetSection.items.push(item);
+
+  saveInventory();
+
+  invLocIdx = targetLocIdx;
+  invSecIdx = targetSecIdx;
+  invItemIdx = targetSection.items.length - 1;
+
+  initInventoryEditor();
+  renderInventoryOverview();
+}
+
+/* Sections */
+function addNewSection(){
+  const location = DATA.locations[invLocIdx];
+  const sectionName = prompt("New section name:", "New section");
+  if(!sectionName) return;
+
+  location.sections.push({
+    name: sectionName,
+    items: [{ id: generateItemId(), name: "New item", note: "", priority: 1 }]
+  });
+
+  saveInventory();
+
+  invSecIdx = location.sections.length - 1;
+  invItemIdx = 0;
+  populateSections();
+
+  renderInventoryOverview();
+}
+
+function deleteSection(){
+  const location = DATA.locations[invLocIdx];
+  if(location.sections.length === 1){
+    alert("A location must contain at least one section.");
+    return;
+  }
+
+  const section = location.sections[invSecIdx];
+  if(!confirm(`Delete section "${section.name}" and all its items?`)) return;
+
+  location.sections.splice(invSecIdx, 1);
+  saveInventory();
+
+  invSecIdx = Math.max(0, invSecIdx - 1);
+  invItemIdx = 0;
+
+  populateSections();
+  renderInventoryOverview();
+}
+
+function renameSection(){
+  const section = DATA.locations[invLocIdx].sections[invSecIdx];
+  const newName = prompt("Rename section:", section.name);
+  if(!newName) return;
+
+  section.name = newName;
+  saveInventory();
+
+  populateSections();
+  renderInventoryOverview();
+}
+
+function moveSectionUp(){
+  if(invSecIdx === 0) return;
+
+  const sections = DATA.locations[invLocIdx].sections;
+  [sections[invSecIdx - 1], sections[invSecIdx]] = [sections[invSecIdx], sections[invSecIdx - 1]];
+  invSecIdx--;
+
+  saveInventory();
+  populateSections();
+  renderInventoryOverview();
+}
+
+function moveSectionDown(){
+  const sections = DATA.locations[invLocIdx].sections;
+  if(invSecIdx >= sections.length - 1) return;
+
+  [sections[invSecIdx + 1], sections[invSecIdx]] = [sections[invSecIdx], sections[invSecIdx + 1]];
+  invSecIdx++;
+
+  saveInventory();
+  populateSections();
+  renderInventoryOverview();
+}
+
+function relocateSection(){
+  const sourceLocation = DATA.locations[invLocIdx];
+  if(sourceLocation.sections.length === 1){
+    alert("A location must contain at least one section.");
+    return;
+  }
+
+  const section = sourceLocation.sections[invSecIdx];
+  const choices = DATA.locations.map((l, i) => `${i}: ${l.name}`).join("\n");
+  const input = prompt(`Move section "${section.name}" to which location?\n\n${choices}`, invLocIdx);
+  if(input === null) return;
+
+  const targetIdx = Number(input);
+  if(Number.isNaN(targetIdx) || targetIdx < 0 || targetIdx >= DATA.locations.length){
+    alert("Invalid location selection.");
+    return;
+  }
+
+  if(targetIdx === invLocIdx) return;
+
+  sourceLocation.sections.splice(invSecIdx, 1);
+  DATA.locations[targetIdx].sections.push(section);
+
+  saveInventory();
+
+  invLocIdx = targetIdx;
+  invSecIdx = DATA.locations[targetIdx].sections.length - 1;
+  invItemIdx = 0;
+
+  initInventoryEditor();
+  renderInventoryOverview();
+}
+
+/* Locations */
+function addNewLocation(){
+  const locationName = prompt("New location name:", "New location");
+  if(!locationName) return;
+
+  DATA.locations.push({
+    name: locationName,
+    sections: [{ name: "New section", items: [{ id: generateItemId(), name: "New item", note: "", priority: 1 }] }]
+  });
+
+  saveInventory();
+
+  invLocIdx = DATA.locations.length - 1;
+  invSecIdx = 0;
+  invItemIdx = 0;
+
+  initInventoryEditor();
+  renderInventoryOverview();
+}
+
+function deleteLocation(){
+  if(DATA.locations.length === 1){
+    alert("The inventory must contain at least one location.");
+    return;
+  }
+
+  const location = DATA.locations[invLocIdx];
+  if(!confirm(`Delete location "${location.name}" and everything inside it?`)) return;
+
+  DATA.locations.splice(invLocIdx, 1);
+  saveInventory();
+
+  invLocIdx = Math.max(0, invLocIdx - 1);
+  invSecIdx = 0;
+  invItemIdx = 0;
+
+  initInventoryEditor();
+  renderInventoryOverview();
+}
+
+function renameLocation(){
+  const location = DATA.locations[invLocIdx];
+  const newName = prompt("Rename location:", location.name);
+  if(!newName) return;
+
+  location.name = newName;
+  saveInventory();
+
+  initInventoryEditor();
+  renderInventoryOverview();
+}
+
+function moveLocationUp(){
+  if(invLocIdx === 0) return;
+
+  const locations = DATA.locations;
+  [locations[invLocIdx - 1], locations[invLocIdx]] = [locations[invLocIdx], locations[invLocIdx - 1]];
+  invLocIdx--;
+
+  invSecIdx = 0;
+  invItemIdx = 0;
+
+  saveInventory();
+  initInventoryEditor();
+  renderInventoryOverview();
+}
+
+function moveLocationDown(){
+  const locations = DATA.locations;
+  if(invLocIdx >= locations.length - 1) return;
+
+  [locations[invLocIdx + 1], locations[invLocIdx]] = [locations[invLocIdx], locations[invLocIdx + 1]];
+  invLocIdx++;
+
+  invSecIdx = 0;
+  invItemIdx = 0;
+
+  saveInventory();
+  initInventoryEditor();
+  renderInventoryOverview();
+}
+
+  /* ============================================================
+     Inventory: Add New (Location/Section/Item) — modal-driven
+     ============================================================ */
+
+  function openNewInventoryModal(){
+    if(!newInventoryModal) return;
+
+    // Populate dropdowns
+    const fillLocations = (selectEl, selectedIdx=0) => {
+      selectEl.innerHTML = "";
+      DATA.locations.forEach((loc, i) => selectEl.add(new Option(loc.name, i)));
+      selectEl.value = String(Math.max(0, Math.min(selectedIdx, DATA.locations.length-1)));
+    };
+
+    const fillSectionsForLoc = (locIndex, selectEl, selectedSecIdx=0) => {
+      selectEl.innerHTML = "";
+      const loc = DATA.locations[locIndex];
+      if(!loc || !loc.sections.length){
+        selectEl.add(new Option("— no sections —", ""));
+        selectEl.value = "";
+        return;
+      }
+      loc.sections.forEach((sec, i) => selectEl.add(new Option(sec.name, i)));
+      selectEl.value = String(Math.max(0, Math.min(selectedSecIdx, loc.sections.length-1)));
+    };
+
+    fillLocations(newSecLocation, invLocIdx || 0);
+    fillLocations(newItemLocation, invLocIdx || 0);
+    fillSectionsForLoc(Number(newItemLocation.value || 0), newItemSection, invSecIdx || 0);
+
+    newInvType.value = "location";
+    setNewInvFieldsVisibility();
+
+    // reset inputs
+    newLocName.value = "";
+    newSecName.value = "";
+    newItemNameInput.value = "";
+    newItemNoteInput.value = "";
+    newItemPriorityInput.value = 1;
+
+    newInventoryModal.classList.remove("hidden");
+    setTimeout(() => newLocName.focus(), 50);
+  }
+
+  function closeNewInventoryModal(){
+    if(!newInventoryModal) return;
+    newInventoryModal.classList.add("hidden");
+  }
+
+  function setNewInvFieldsVisibility(){
+    const t = newInvType.value;
+    newInvFieldsLocation.classList.toggle("hidden", t !== "location");
+    newInvFieldsSection.classList.toggle("hidden", t !== "section");
+    newInvFieldsItem.classList.toggle("hidden", t !== "item");
+
+    // move focus to first relevant input
+    setTimeout(() => {
+      if(t === "location") newLocName.focus();
+      if(t === "section") newSecName.focus();
+      if(t === "item") newItemNameInput.focus();
+    }, 0);
+  }
+
+  if(btnInvNew){
+    btnInvNew.onclick = openNewInventoryModal;
+  }
+
+  if(newInvType){
+    newInvType.onchange = setNewInvFieldsVisibility;
+  }
+
+  if(newItemLocation){
+    newItemLocation.onchange = () => {
+      const locIndex = Number(newItemLocation.value || 0);
+      newItemSection.innerHTML = "";
+      const loc = DATA.locations[locIndex];
+      if(!loc || !loc.sections.length){
+        newItemSection.add(new Option("— no sections —", ""));
+        newItemSection.value = "";
+        return;
+      }
+      loc.sections.forEach((sec, i) => newItemSection.add(new Option(sec.name, i)));
+      newItemSection.value = "0";
+    };
+  }
+
+  if(btnNewInvCancel){
+    btnNewInvCancel.onclick = closeNewInventoryModal;
+  }
+
+  if(newInventoryModal){
+    newInventoryModal.addEventListener("click", (e) => {
+      if(e.target === newInventoryModal) closeNewInventoryModal();
+    });
+  }
+
+  if(btnNewInvCreate){
+    btnNewInvCreate.onclick = () => {
+      const t = newInvType.value;
+
+      if(t === "location"){
+        const name = (newLocName.value || "").trim();
+        if(!name) return alert("Location name is required.");
+
+        // Invariant: locations must contain at least one section and one item,
+        // otherwise stocktake traversal can break. So we create a starter section + item.
+        DATA.locations.push({
+          name: name.toUpperCase(),
+          sections: [
+            {
+              name: "General",
+              items: [
+                { id: makeInventoryId("item"), name: "New item", note: "Rename or delete", priority: 1 }
+              ]
+            }
+          ]
+        });
+
+        saveInventory();
+        renderInventoryOverview();
+        closeNewInventoryModal();
+        return;
+      }
+
+      if(t === "section"){
+        const name = (newSecName.value || "").trim();
+        if(!name) return alert("Section name is required.");
+        const locIndex = Number(newSecLocation.value);
+        const loc = DATA.locations[locIndex];
+        if(!loc) return alert("Choose a location.");
+
+        loc.sections.push({
+          name,
+          items: [
+            { id: makeInventoryId("item"), name: "New item", note: "Rename or delete", priority: 1 }
+          ]
+        });
+
+        saveInventory();
+        renderInventoryOverview();
+        closeNewInventoryModal();
+        return;
+      }
+
+      if(t === "item"){
+        const name = (newItemNameInput.value || "").trim();
+        if(!name) return alert("Item name is required.");
+
+        const locIndex = Number(newItemLocation.value);
+        const secIndex = Number(newItemSection.value);
+        const loc = DATA.locations[locIndex];
+        const sec = loc && loc.sections ? loc.sections[secIndex] : null;
+        if(!sec) return alert("Choose a location + section.");
+
+        const note = (newItemNoteInput.value || "").trim();
+        const priority = Number(newItemPriorityInput.value || 1);
+
+        sec.items.push({
+          id: makeInventoryId("item"),
+          name,
+          note,
+          priority: Number.isFinite(priority) ? priority : 1
+        });
+
+        saveInventory();
+        renderInventoryOverview();
+        closeNewInventoryModal();
+        return;
+      }
+    };
+  }
+/* -----------------------------
+   4) LIFECYCLE OWNER
+   -----------------------------
+   Wires Inventory Editor events ONCE.
+   Called from initApp().
+   ----------------------------- */
+
+function initInventoryEditorUI(){
+  if(!invLocation || !invSection || !invItem){
+    console.warn("initInventoryEditorUI: missing core DOM");
+    return;
+  }
+
+  // ----- Item buttons -----
+  btnAddItem.onclick    = openAddItemModal;
+  btnEditItem.onclick   = () => {
+    const item =
+      DATA.locations[invLocIdx].sections[invSecIdx].items[invItemIdx];
+    openEditItemModal(item, invLocIdx, invSecIdx);
+  };
+  btnDeleteItem.onclick   = deleteEditorItem;
+  btnMoveItemUp.onclick   = moveItemUp;
+  btnMoveItemDown.onclick = moveItemDown;
+  btnRelocateItem.onclick = relocateItem;
+
+  // ----- Section buttons -----
+  btnAddSection.onclick      = addNewSection;
+  btnDeleteSection.onclick   = deleteSection;
+  btnRenameSection.onclick   = renameSection;
+  btnMoveSectionUp.onclick   = moveSectionUp;
+  btnMoveSectionDown.onclick = moveSectionDown;
+  btnRelocateSection.onclick = relocateSection;
+
+  // ----- Location buttons -----
+  btnAddLocation.onclick      = addNewLocation;
+  btnDeleteLocation.onclick   = deleteLocation;
+  btnRenameLocation.onclick   = renameLocation;
+  btnMoveLocationUp.onclick   = moveLocationUp;
+  btnMoveLocationDown.onclick = moveLocationDown;
+
+  // ----- Dropdown navigation -----
+  invLocation.onchange = () => {
+    invLocIdx = +invLocation.value;
+    populateSections();
+  };
+
+  invSection.onchange = () => {
+    invSecIdx = +invSection.value;
+    populateItems();
+  };
+
+  invItem.onchange = () => {
+    invItemIdx = +invItem.value;
+    renderEditorItem();
+  };
+
+  // ----- Inventory editor dropdown changes -----
+  invLocation.onchange = () => {
+    invLocIdx = +invLocation.value;
+    invSecIdx = 0;
+    invItemIdx = 0;
+    populateSections();
+  };
+
+  invSection.onchange = () => {
+    invSecIdx = +invSection.value;
+    invItemIdx = 0;
+    populateItems();
+  };
+
+  invItem.onchange = () => {
+    invItemIdx = +invItem.value;
+    renderEditorItem();
+  };
+
+  // ----- Inventory list buttons -----
+  btnExpand.onclick   = expandInventory;
+  btnCollapse.onclick = collapseInventory;
+
+  btnReorder.onclick = () => {
+    reorderMode = !reorderMode;
+    inventoryOverview.classList.toggle("reorder-mode", reorderMode);
+    btnReorder.classList.toggle("active", reorderMode);
+
+    renderInventoryOverview();
+    updateExpandCollapseButtons();
+  };
+}
+
+/* ============================================================
+   INVENTORY IMPORT / EXPORT (SEATBELT)
+   ------------------------------------------------------------
+   - Inventory-only backup & restore
+   - Wired once during app init
+   - No shopping list involvement
+   ============================================================ */
+function initInventoryImportExport(){
+
+  const btnOpen = document.getElementById("btnInvImportExport");
+  const modal = document.getElementById("inventoryImportExportModal");
+  const textarea = document.getElementById("invIETextarea");
+  const btnSelectAll = document.getElementById("btnInvIESelectAll");
+  const btnSave = document.getElementById("btnInvIESave");
+  const btnCancel = document.getElementById("btnInvIECancel");
+
+  if(!btnOpen || !modal) return;
+
+  btnOpen.onclick = () => {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      locations: DATA.locations
+    };
+    textarea.value = JSON.stringify(payload, null, 2);
+    modal.classList.remove("hidden");
+  };
+
+  btnSelectAll.onclick = () => {
+    textarea.focus();
+    textarea.select();
+  };
+
+  btnCancel.onclick = () => {
+    modal.classList.add("hidden");
+  };
+
+  btnSave.onclick = () => {
+    let parsed;
+    try{
+      parsed = JSON.parse(textarea.value);
+    }catch(e){
+      alert("Invalid JSON");
+      return;
+    }
+
+    if(!parsed || !Array.isArray(parsed.locations)){
+      alert("JSON must contain a locations array");
+      return;
+    }
+
+    if(!confirm("This will replace your entire inventory. Continue?")) return;
+
+    DATA.locations = parsed.locations.map(loc => ({
+      name: loc.name,
+      sections: (loc.sections || []).map(sec => ({
+        name: sec.name,
+        items: (sec.items || []).map(it => ({
+          id: crypto.randomUUID(),
+          name: it.name || "",
+          note: it.note || "",
+          priority: Math.min(3, Math.max(1, it.priority || 1))
+        }))
+      }))
+    }));
+
+    saveInventory();
+    initInventoryEditor();
+    renderInventoryOverview();
+    updateExpandCollapseButtons();
+    modal.classList.add("hidden");
+  };
+}
+
+
+/* ============================================================
+   LANDMARK 10 — APP INITIALISATION (EVENT WIRING)
+   ============================================================ */
+
+
+
+/* ============================================================
+   LANDMARK X — SHOPPING LIST + AFI UI INITIALISERS
+   ------------------------------------------------------------
+   These are deliberately small, “do one job” init functions.
+   They keep initApp() from turning into a 2000-line event blob.
+   ============================================================ */
+
+function initShoppingListUI(){
+  // Add modal
+  if(btnSLAdd) btnSLAdd.onclick = openShoppingAddModal;
+
+  if(btnSLAddCancel) btnSLAddCancel.onclick = closeShoppingAddModal;
+
+  if(btnSLAddSave) btnSLAddSave.onclick = () => {
+    addShoppingText(modalSLItemName?.value);
+    closeShoppingAddModal();
+  };
+
+  // Close add modal on backdrop tap
+  if (shoppingAddModal) {
+    shoppingAddModal.addEventListener("click", (e) => {
+      if (e.target === shoppingAddModal) closeShoppingAddModal();
+    });
+  }
+
+  // Edit modal (Cancel/Save/backdrop) is owned by this init:
+  initShoppingEditModal();
+
+  // Screen buttons
+  if(btnSLAddFromInv) btnSLAddFromInv.onclick = openAddFromInventoryModal;
+
+  if(btnSLReorder) btnSLReorder.onclick = () => {
+    slReorderMode = !slReorderMode;
+    btnSLReorder.classList.toggle("active", slReorderMode);
+    renderShoppingListViews();
+  };
+
+  if(btnSLClearChecked) btnSLClearChecked.onclick = () => {
+    const before = shoppingList.length;
+    shoppingList = shoppingList.filter(it => !it.checked);
+    if(shoppingList.length !== before){
+      saveShoppingList();
+      renderShoppingListViews();
+      showToast("Cleared checked");
+    }
+  };
+
+  if(btnSLClearAll) btnSLClearAll.onclick = () => {
+    if(!shoppingList.length) return;
+    if(confirm("Clear the entire shopping list?")){
+      shoppingList = [];
+      saveShoppingList();
+      renderShoppingListViews();
+      showToast("Cleared");
+    }
+  };
+
+  // “Copy list” uses the same modal as Stocktake > View List.
+  if(btnSLCopy) btnSLCopy.onclick = openShoppingListModal;
+}
+
+function initAddFromInventoryUI(){
+  // Open button lives on Shopping screen (and in Stocktake List Mode)
+  // but the modal has its own lifecycle + close-confirm.
+  if(btnAfiCancel){
+    btnAfiCancel.onclick = requestCloseAddFromInventoryModal;
+  }
+
+  if(btnAfiAdd){
+    btnAfiAdd.onclick = () => {
+      const n = afiAddSelectedToShoppingList();
+      if(n > 0){
+        closeAddFromInventoryModalHard();
+      }
+    };
+  }
+
+  if(afiPriorityRadios && afiPriorityRadios.length){
+    afiPriorityRadios.forEach(r => {
+      r.addEventListener("change", () => {
+        if(r.checked) afiSetPriorityFilter(r.value);
+      });
+    });
+  }
+
+  if(addFromInventoryModal){
+    addFromInventoryModal.addEventListener("click", (e) => {
+      if(e.target === addFromInventoryModal) requestCloseAddFromInventoryModal();
+    });
+  }
+
+  // Close-confirm modal
+  if(btnAfiCloseDiscard){
+    btnAfiCloseDiscard.onclick = () => closeAddFromInventoryModalHard();
+  }
+
+  if(btnAfiCloseAdd){
+    btnAfiCloseAdd.onclick = () => {
+      afiAddSelectedToShoppingList();
+      closeAddFromInventoryModalHard();
+    };
+  }
+
+  if(afiCloseConfirmModal){
+    // Backdrop click does nothing: forcing an explicit choice.
+    afiCloseConfirmModal.addEventListener("click", (e) => {
+      e.stopPropagation();
+    });
+  }
+}
+
+function initStocktakeListModeButton(){
+  // “List Mode Stocktake” = open Add-From-Inventory modal.
+  const btnListModeStocktake = document.getElementById("btnListModeStocktake");
+  if(!btnListModeStocktake) return;
+
+  btnListModeStocktake.addEventListener("click", () => {
+    openAddFromInventoryModal();
+  });
+}
+/* ============================================================
+   STOCKTAKE — UI CONTROLS
+   ------------------------------------------------------------
+   Navigation + traversal buttons
+   Wired once during app init
+   ============================================================ */
+
+function initStocktakeUI(){
+
+locPrev.onclick  = () => {
+    if(!stocktakeStarted) return;
+    stocktakeDone = false;
+    // Jump to first item of previous location (within filtered list)
+    const cur = stocktakeList[stocktakePos];
+    if(!cur) return;
+    for(let li = cur.locIdx - 1; li >= 0; li--){
+      const idx = stocktakeList.findIndex(p => p.locIdx === li);
+      if(idx !== -1){
+        stocktakePos = idx;
+        const p = stocktakeList[stocktakePos];
+        locIdx=p.locIdx; secIdx=p.secIdx; itemIdx=p.itemIdx;
+        break;
+      }
+    }
+    renderStocktake();
+  };
+
+  locNext.onclick  = () => {
+    if(!stocktakeStarted) return;
+    stocktakeDone = false;
+    const cur = stocktakeList[stocktakePos];
+    if(!cur) return;
+    for(let li = cur.locIdx + 1; li < DATA.locations.length; li++){
+      const idx = stocktakeList.findIndex(p => p.locIdx === li);
+      if(idx !== -1){
+        stocktakePos = idx;
+        const p = stocktakeList[stocktakePos];
+        locIdx=p.locIdx; secIdx=p.secIdx; itemIdx=p.itemIdx;
+        break;
+      }
+    }
+    renderStocktake();
+  };
+
+  secPrev.onclick  = () => {
+    if(!stocktakeStarted) return;
+    stocktakeDone = false;
+    const cur = stocktakeList[stocktakePos];
+    if(!cur) return;
+    // Jump to first item of previous section in same location
+    for(let si = cur.secIdx - 1; si >= 0; si--){
+      const idx = stocktakeList.findIndex(p => p.locIdx === cur.locIdx && p.secIdx === si);
+      if(idx !== -1){
+        stocktakePos = idx;
+        const p = stocktakeList[stocktakePos];
+        locIdx=p.locIdx; secIdx=p.secIdx; itemIdx=p.itemIdx;
+        break;
+      }
+    }
+    renderStocktake();
+  };
+
+  secNext.onclick  = () => {
+    if(!stocktakeStarted) return;
+    stocktakeDone = false;
+    const cur = stocktakeList[stocktakePos];
+    if(!cur) return;
+    const maxSec = DATA.locations[cur.locIdx].sections.length;
+    for(let si = cur.secIdx + 1; si < maxSec; si++){
+      const idx = stocktakeList.findIndex(p => p.locIdx === cur.locIdx && p.secIdx === si);
+      if(idx !== -1){
+        stocktakePos = idx;
+        const p = stocktakeList[stocktakePos];
+        locIdx=p.locIdx; secIdx=p.secIdx; itemIdx=p.itemIdx;
+        break;
+      }
+    }
+    renderStocktake();
+  };
+
+  itemPrev.onclick = () => { if(stocktakeStarted){ stocktakeDone=false; prevItem(); } };
+  itemNext.onclick = () => { if(stocktakeStarted){ stocktakeDone=false; advance(); } };
+
+    // ----- Stocktake setup (priority) -----
+  if(choiceP1) choiceP1.onclick = () => setStocktakeChoice(1);
+  if(choiceP2) choiceP2.onclick = () => setStocktakeChoice(2);
+  if(choiceP3) choiceP3.onclick = () => setStocktakeChoice(3);
+  if(btnBeginStocktake) btnBeginStocktake.onclick = startStocktake;
+  if(btnAbortStocktake) btnAbortStocktake.onclick = abortStocktake;
+  if(btnDoneStocktake) btnDoneStocktake.onclick = finishStocktake;
+
+  // ----- Stocktake controls -----
+  btnAdd.onclick = addItem;
+
+  shoppingListModal.addEventListener("click", (e) => {
+    if(e.target === shoppingListModal) closeShoppingListModal();
+  });
+
+  btnSelectAll.onclick = () => {
+  if(!listFullEl) return;
+
+  const range = document.createRange();
+  range.selectNodeContents(listFullEl);
+
+  const sel = window.getSelection();
+  if(!sel) return;
+
+  sel.removeAllRanges();
+  sel.addRange(range);
+
+  showToast("Selected");
+};
+
+}
+
+/* ============================================================
+   SPEECH
+   ------------------------------------------------------------
+   - Optional speech output for traversal stocktake
+   - Must never block core functionality
+   ============================================================ */
+
+/* ============================================================
+   STOCKTAKE SPEECH (EXPERIMENTAL)
+   ============================================================ */
+function initSpeech(){
+let speechEnabled = false;
+let speechMuted = false;
+let lastSpokenText = null;
+let speechRate = 1.2;
+
+function speakItemName(){
+  if(!speechEnabled || speechMuted || !stocktakeStarted || stocktakeDone) return;
+
+  const el = document.getElementById("itemName");
+  if(!el) return;
+
+  const txt = el.textContent.trim();
+  if(!txt || txt === lastSpokenText) return;
+
+  lastSpokenText = txt;
+
+  try{
+    // iOS/Safari can get "stuck" unless we cancel+resume around new utterances.
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.rate = speechRate;
+    window.speechSynthesis.speak(u);
+    window.speechSynthesis.resume?.();
+  }catch(e){}
+}
+
+// Inject toggle under Begin button
+(function(){
+  const btn = document.getElementById("btnBeginStocktake");
+  if(!btn) return;
+  const wrap = document.createElement("label");
+  wrap.style.display = "block";
+  wrap.style.marginTop = "12px";
+  wrap.style.color = "var(--muted)";
+  wrap.style.fontSize = "0.9rem";
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.style.marginRight = "8px";
+  cb.onchange = () => speechEnabled = cb.checked;
+  wrap.appendChild(cb);
+  wrap.appendChild(document.createTextNode("Read item names aloud"));
+  btn.after(wrap);
+})();
+
+// Inject mute button next to Abort
+(function(){
+  const abort = document.getElementById("btnAbortStocktake");
+  if(!abort) return;
+  const mute = document.createElement("button");
+  mute.textContent = "Mute speech";
+  mute.onclick = () => {
+    speechMuted = !speechMuted;
+    if(speechMuted) window.speechSynthesis.cancel();
+    mute.textContent = speechMuted ? "Unmute speech" : "Mute speech";
+  };
+  abort.after(mute);
+  // Speed toggle (cycles: Normal → Fast → Faster)
+  const speed = document.createElement("button");
+  const updateSpeedLabel = () => {
+    const label = speechRate >= 1.6 ? "Faster" : (speechRate >= 1.35 ? "Fast" : "Normal");
+    speed.textContent = "Speech: " + label;
+  };
+  updateSpeedLabel();
+  speed.onclick = () => {
+    // gentle cycling (avoids chipmunk territory)
+    if(speechRate < 1.35) speechRate = 1.4;
+    else if(speechRate < 1.6) speechRate = 1.6;
+    else speechRate = 1.2;
+    updateSpeedLabel();
+  };
+  mute.after(speed);
+
+})();
+
+// Hook navigation buttons
+// Speak on stocktake start
+const _origBegin = window.startStocktake;
+if(typeof _origBegin === "function"){
+  window.startStocktake = function(){
+    _origBegin.apply(this, arguments);
+    try{ window.speechSynthesis.getVoices(); }catch(e){}
+    setTimeout(speakItemName, 100);
+  };
+}
+
+// Speak whenever Stocktake renders a *new* item (covers swipes, add-to-list, tab switching, etc.)
+const _origRenderStocktake = window.renderStocktake;
+if(typeof _origRenderStocktake === "function"){
+  window.renderStocktake = function(){
+    _origRenderStocktake.apply(this, arguments);
+    // renderStocktake updates #itemName; speakItemName dedupes via lastSpokenText
+    setTimeout(speakItemName, 60);
+  };
+}
+
+}
+
+/* ============================================================
+   APP LIFECYCLE & STARTUP
+   ------------------------------------------------------------
+   This is the *only* place where the app is bootstrapped.
+   Responsibilities:
+   - Wire top-level navigation (tabs)
+   - Initialise feature subsystems exactly once
+   - Choose the initial visible screen
+   ------------------------------------------------------------
+   IMPORTANT:
+   - No business logic lives here
+   - No DOM mutation beyond event wiring
+   - All real work happens inside initX() functions
+   ============================================================ */
+
+function initApp(){
+
+  /* -----------------------------
+     Global navigation (tabs)
+     -----------------------------
+     These are the three primary app surfaces.
+     Each handler is responsible for rendering its own view.
+  */
+  tabInventory.onclick = showInventory;
+  tabShopping.onclick  = showShoppingList;
+  tabStocktake.onclick = showStocktake;
+
+
+  /* -----------------------------
+     Feature initialisation
+     -----------------------------
+     Each initX() function:
+     - wires its own DOM events
+     - owns its internal lifecycle
+     - must be safe to call exactly once
+  */
+
+  // Shopping list + “Add From Inventory”
+  initShoppingListUI();
+  initAddFromInventoryUI();
+
+  // Stocktake (including optional list-mode entry point)
+  initStocktakeListModeButton();
+  initStocktakeUI();
+
+  // Inventory editing surfaces
+  initItemModal();
+  initSectionModal();
+  initLocationModal();
+  initInventoryEditorUI();
+
+  // Inventory safety + portability
+  initInventoryImportExport();
+
+  // Optional / non-blocking enhancements
+  initSpeech();
+
+
+  /* -----------------------------
+     Initial render
+     -----------------------------
+     Choose the default landing surface
+     and ensure UI affordances are in sync.
+  */
+  showShoppingList();
+  updateExpandCollapseButtons();
+}
+
+
+/* ============================================================
+   BOOTSTRAP
+   ------------------------------------------------------------
+   The app begins here.
+   DOMContentLoaded guarantees all DOM references exist
+   before any initX() function runs.
+   ============================================================ */
+
+document.addEventListener("DOMContentLoaded", initApp);
+
+/* ============================================================
+   SERVICE WORKER REGISTRATION & UPDATE FLOW
+   ------------------------------------------------------------
+   Responsibilities:
+   - Register service worker once at app load
+   - Detect updates (immediate or future)
+   - Defer activation until user consents
+   - Reload exactly once when new SW takes control
+   ============================================================ */
+
+let updateWaitingWorker = null;
+
+/**
+ * Called when a new service worker is installed
+ * but not yet activated.
+ * Stores a reference and prompts the user.
+ */
+function notifyUpdateReady(worker){
+  updateWaitingWorker = worker;
+  showToast("New version available — tap to update", applyAppUpdate);
+}
+
+/**
+ * User-approved update:
+ * tells the waiting SW to activate immediately.
+ */
+function applyAppUpdate(){
+  if (!updateWaitingWorker) return;
+  updateWaitingWorker.postMessage({ type: "SKIP_WAITING" });
+}
+
+/**
+ * Main registration block
+ * - Safe to fail silently if unsupported
+ * - Handles both “already waiting” and “future update” cases
+ */
+if ("serviceWorker" in navigator) {
+
+  navigator.serviceWorker.register("./sw.js").then((registration) => {
+
+    // When the newly-activated SW takes control,
+    // reload once to ensure fresh assets/state.
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      window.location.reload();
+    });
+
+    // CASE 1:
+    // An update is already waiting when the page loads
+    // (e.g. after refresh or returning to the app)
+    if (registration.waiting && navigator.serviceWorker.controller) {
+      notifyUpdateReady(registration.waiting);
+    }
+
+    // CASE 2:
+    // A new update is found during this session
+    registration.addEventListener("updatefound", () => {
+      const newWorker = registration.installing;
+      if (!newWorker) return;
+
+      newWorker.addEventListener("statechange", () => {
+        if (
+          newWorker.state === "installed" &&
+          navigator.serviceWorker.controller
+        ) {
+          notifyUpdateReady(newWorker);
+        }
+      });
+    });
+
+  }).catch((err) => {
+    console.warn("Service worker registration failed:", err);
+  });
+}
+
+
+
+</script>
+
+</body>
+</html>
